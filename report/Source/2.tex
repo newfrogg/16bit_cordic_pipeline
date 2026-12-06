@@ -1,0 +1,79 @@
+\subsection{Phân tích và mô tả bài toán được giao}
+Bài toán yêu cầu thiết kế và triển khai một bộ tính toán CORDIC 16-bit hoạt động ở Chế độ xoay (\textit{Rotation Mode}) trong hệ tọa độ tròn. Hệ thống có nhiệm vụ tiếp nhận một giá trị góc pha đầu vào $\phi$ (đơn vị radian) và thực hiện chuỗi vi xoay phần cứng để tính toán đồng thời hai giá trị lượng giác ngõ ra: $\cos(\phi)$ và $\sin(\phi)$.
+
+Về mặt giải thuật toán học, chuỗi vi xoay cơ sở $\alpha_i = \arctan(2^{-i})$ chỉ hội tụ trong miền giới hạn $|Z_0| \le \theta_{\max} = \sum_{i=0}^{N-1} \arctan(2^{-i}) \approx 1{,}7433\text{ rad}$ ($\approx 99{,}88^\circ$). Do đó, để xử lý chính xác toàn bộ đường tròn $[-\pi, +\pi]$ cũng như dải mở rộng $[-4, +4)\text{ rad}$, thiết kế bắt buộc phải tích hợp khâu chuẩn hóa góc modulo $2\pi$ đưa góc vào về $[-\pi, +\pi]$, tiếp theo là phép tiền xoay góc phần tư ($\pm\pi/2$) kết hợp nạp sẵn hệ số bù biên độ $K_N = 1/A_N \approx 0{,}607253$ vào vectơ khởi tạo $(X_0, Y_0)$, giúp đưa góc dư ban đầu về $|Z_0| \le \pi/2 < \theta_{\max}$. Sau $N$ bước vi xoay, góc dư $Z_N$ hội tụ về $0$ và cặp tọa độ $(X_N, Y_N)$ cho trực tiếp giá trị $(\cos\phi, \sin\phi)$ trên cả bốn góc phần tư.
+
+\subsection{Xác định chức năng, đầu vào, đầu ra và định dạng dữ liệu}
+Để đảm bảo độ chính xác cao mà vẫn tối ưu tài nguyên FPGA, toàn bộ hệ thống sử dụng biểu diễn số dấu phẩy tĩnh có dấu dạng bù hai (\textit{Signed Fixed-Point}):
+\begin{itemize}[leftmargin=*, itemsep=2.5pt]
+    \item \textbf{Góc pha ngõ vào (\texttt{phi\_in[15:0]}):} Định dạng \textbf{\texttt{Q3.13}} (\texttt{PHI\_INT = 2}, \texttt{ANG\_FRAC = 13}, $1\text{ bit}$ dấu, $2\text{ bit}$ nguyên, $13\text{ bit}$ lẻ), hệ số tỷ lệ $2^{13} = 8{.}192$, độ phân giải $2^{-13} \approx 1{,}2207 \times 10^{-4}\text{ rad}$. Dải biểu diễn $[-4{,}0,\; +3{,}99988]\text{ rad}$ bao phủ trọn vẹn khoảng $[-\pi, +\pi]$.
+    \item \textbf{Giá trị lượng giác ngõ ra (\texttt{cos\_out[15:0]}, \texttt{sin\_out[15:0]}):} Định dạng \textbf{\texttt{Q2.14}} (\texttt{WIDTH = 16}, \texttt{FRAC = 14}, $1\text{ bit}$ dấu, $1\text{ bit}$ nguyên, $14\text{ bit}$ lẻ), hệ số tỷ lệ $2^{14} = 16{.}384$, bước lượng tử $1\text{ LSB} = 2^{-14} \approx 6{,}1035 \times 10^{-5}$. Dải biểu diễn $[-2{,}0,\; +1{,}99994]$ chứa chính xác cả hai biên $\pm 1{,}0$ (\texttt{0x4000} và \texttt{0xC000}).
+    \item \textbf{Đường dữ liệu nội bộ mở rộng (\texttt{GUARD = 2}):} Bổ sung $2\text{ bit}$ bảo vệ ở phần thấp nhằm triệt tiêu sai số cắt cụt tích lũy qua các bước lặp: tọa độ $X, Y$ mở rộng thành \texttt{XW = 18 bit} (\texttt{Q2.16}), nhánh góc $Z$ mở rộng thành \texttt{ZW = 20 bit} (\texttt{Q4.16}, \texttt{ZF = 16}). Tại ngõ ra, kết quả được cộng bù nửa LSB (\texttt{+ RND}) rồi dịch phải \texttt{>>> 2} về chuẩn 16-bit \texttt{Q2.14}.
+\end{itemize}
+
+Phương thức giao tiếp của hệ thống được tổ chức nhất quán ở hai cấp độ:
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Cấp lõi IP thuần (OOC):} Lõi \texttt{cordic\_baseline} dùng giao tiếp bắt tay tuần tự (\texttt{start}, \texttt{busy}, \texttt{done}); lõi \texttt{cordic\_pipeline} dùng giao tiếp luồng ống dẫn (\texttt{valid\_in}, \texttt{valid\_out}) nhận mỗi chu kỳ một góc mới.
+    \item \textbf{Cấp hệ thống thực nghiệm trên Nexys A7-100T (\texttt{cordic\_top\_nexys7}):} Giao tiếp trực tiếp với Host PC thông qua cầu USB-UART FTDI tích hợp trên board thông qua IP \texttt{axi\_uartlite\_0} ở tốc độ \texttt{115.200 bps, 8N1} với khung nhị phân \textbf{Downlink 3 byte} (\texttt{[CMD 1B | Angle Q3.13 2B]}) và \textbf{Uplink 4 byte} (\texttt{[Cos Q2.14 2B | Sin Q2.14 2B]}).
+\end{enumerate}
+
+Bảng~\ref{tab:spec-io-top} và Bảng~\ref{tab:spec-io-core} đặc tả các tín hiệu vào/ra của hệ thống Top FPGA Wrapper trên Nexys A7-100T và giao diện chuẩn của lõi CORDIC thuần.
+
+\begin{table}[htbp]
+\centering
+\caption{Đặc tả tín hiệu vào/ra của hệ thống thực nghiệm Top FPGA Wrapper (\texttt{cordic\_top\_nexys7}).}
+\label{tab:spec-io-top}
+\small
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{2.6cm}|c|c|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Tên port} & \textbf{Hướng} & \textbf{Chân FPGA} & \multicolumn{1}{c|}{\textbf{Chức năng}} \\
+\hline
+\texttt{clk\_i} & Input (1 bit) & \texttt{E3} & Xung nhịp hệ thống $100\text{ MHz}$ trên kit Nexys A7-100T. \\ \hline
+\texttt{rst\_ni} & Input (1 bit) & \texttt{C12} & Tín hiệu reset từ nút \texttt{CPU\_RESETN} (tích cực thấp, đồng bộ qua mạch 2-FF). \\ \hline
+\texttt{uart\_rx\_i} & Input (1 bit) & \texttt{C4} & Đường thu UART nối tiếp từ máy tính PC ($115{.}200\text{ bps, 8N1}$). \\ \hline
+\texttt{uart\_tx\_o} & Output (1 bit) & \texttt{D4} & Đường phát UART nối tiếp trả gói 4 byte kết quả về PC. \\ \hline
+\texttt{led\_o[2:0]} & Output (3 bit) & \texttt{J13, K15, H17} & Hiển thị trạng thái: \texttt{LD0} (đang phát TX), \texttt{LD1} (hoàn tất tính toán), \texttt{LD2} (hoạt động UART). \\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Đặc tả giao diện chuẩn của hai lõi IP CORDIC thuần (\texttt{cordic\_baseline} và \texttt{cordic\_pipeline}).}
+\label{tab:spec-io-core}
+\small
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{2.8cm}|c|c|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Tên port} & \textbf{Hướng} & \textbf{Độ rộng} & \multicolumn{1}{c|}{\textbf{Chức năng}} \\
+\hline
+\texttt{clk} & Input & 1 bit & Xung nhịp đồng bộ toàn lõi ($100\text{ MHz}$). \\ \hline
+\texttt{rst\_n} & Input & 1 bit & Reset đồng bộ tích cực thấp (reset thanh ghi điều khiển/valid). \\ \hline
+\texttt{phi\_in} & Input & 16 bit & Góc đầu vào dạng bù hai \texttt{Q3.13} (radian). \\ \hline
+\texttt{start} / \texttt{valid\_in} & Input & 1 bit & Kích hoạt phép tính (\texttt{baseline}) hoặc báo mẫu hợp lệ (\texttt{pipeline}). \\ \hline
+\texttt{busy} & Output & 1 bit & Báo lõi đang xử lý vòng lặp (chỉ có trên \texttt{cordic\_baseline}). \\ \hline
+\texttt{done} / \texttt{valid\_out} & Output & 1 bit & Xung báo kết quả \texttt{cos\_out}, \texttt{sin\_out} hợp lệ ở ngõ ra. \\ \hline
+\texttt{cos\_out}, \texttt{sin\_out} & Output & $2 \times 16$ bit & Kết quả $\cos(\phi)$ và $\sin(\phi)$ định dạng \texttt{Q2.14}. \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Xác định các yêu cầu về tần số, độ trễ, thông lượng và độ chính xác}
+Nhằm khảo sát toàn diện không gian đánh đổi thiết kế (\textit{Design Space Exploration -- DSE}), hệ thống được tham số hóa để khảo sát qua các cấu hình: \texttt{ITERATIONS} $\in \{8, 10, 12, 14, 15, 16\}$, \texttt{GUARD} $\in \{0, 1, 2, 3, 4\}$ và bước đường ống \texttt{PIPE\_STEP} $\in \{1, 2, 4, 7, 14\}$. Từ phân tích đánh đổi giữa sai số và chi phí phần cứng, cấu hình chuẩn được chọn cho cả hai lõi và hệ thống thực nghiệm là \textbf{\texttt{ITERATIONS = 14}, \texttt{GUARD = 2}, \texttt{PIPE\_STEP = 1}}.
+
+Các chỉ tiêu phi chức năng bắt buộc đối với thiết kế trên FPGA Artix-7 (\texttt{xc7a100tcsg324-1}) gồm:
+\begin{itemize}[leftmargin=*, itemsep=2.5pt]
+    \item \textbf{Tần số hoạt động và tài nguyên:} Đạt đóng thời gian (\textit{Timing Closure}, $\text{WNS} \ge 0$) ở tần số tối thiểu $100\text{ MHz}$ ($T = 10\text{ ns}$), sử dụng thuần túy \texttt{LUT}/\texttt{FF}/\texttt{CARRY4}, cam kết \textbf{\texttt{0} DSP48E1 và \texttt{0} BRAM}.
+    \item \textbf{Độ trễ (Latency):} Ở cấu hình chuẩn \texttt{ITERATIONS = 14}, cả hai lõi đạt độ trễ cố định là \textbf{19 chu kỳ clock} ($190\text{ ns}$ tại $100\text{ MHz}$), bao gồm chuẩn hóa góc, tiền xoay góc phần tư, 14 vi xoay và làm tròn ngõ ra.
+    \item \textbf{Thông lượng (Throughput):} Kiến trúc cơ sở \texttt{cordic\_baseline} đạt 1 kết quả mỗi 20 chu kỳ ($\text{CPR} = 20\text{ clk/mẫu}$, tương đương $5\text{ MSPS}$ ở $100\text{ MHz}$); kiến trúc tối ưu \texttt{cordic\_pipeline} (\texttt{PIPE\_STEP = 1}) đạt thông lượng cực đại \textbf{1 kết quả/chu kỳ} ($\text{CPR} = 1\text{ clk/mẫu}$, $100\text{ MSPS}$ ở $100\text{ MHz}$).
+    \item \textbf{Độ chính xác (Accuracy):} Sai số tuyệt đối trung bình (\texttt{MED}) phải nhỏ hơn $1\text{ LSB}$ của \texttt{Q2.14} ($< 6{,}10 \times 10^{-5}$) và sai số cực đại toàn dải (\texttt{WCE}) không vượt quá $4\text{ LSB}$ ($\le 2{,}5 \times 10^{-4}$, tương đương $\text{ENOB} > 12\text{ bit}$).
+\end{itemize}
+
+\subsection{Xây dựng sơ đồ khối phân cấp của hệ thống}
+Kiến trúc toàn dự án được tổ chức phân cấp rõ ràng gồm hai mục tiêu khảo sát lõi thuần độc lập (\texttt{baseline} và \texttt{pipeline}, dùng chung gói tham số \texttt{cordic\_pkg}, khối chuẩn hóa \texttt{cordic\_angle\_norm\_pipe} và tầng vi xoay \texttt{cordic\_rot\_stage}) cùng một hệ thống tích hợp hoàn chỉnh trên bo mạch thực tế (\texttt{cordic\_top\_nexys7}) cấu thành từ 3 phân hệ:
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Ngoại vi thu phát UART (\texttt{axi\_uartlite\_0}):} IP chuẩn của Xilinx cấu hình $115{.}200\text{ bps, 8N1}$ kèm bộ đệm RX/TX FIFO 16 byte giao tiếp qua bus AXI4-Lite.
+    \item \textbf{Khối điều khiển Top Wrapper (\texttt{AXI4-Lite Master FSM} + đồng bộ Reset 2-FF):} Điều phối toàn bộ luồng nhận khung lệnh 3 byte, giải mã lệnh \texttt{CMD\_CALC}/\texttt{CMD\_NOP}, kích hoạt lõi tính toán, đóng gói 4 byte kết quả đẩy ra TX FIFO (ưu tiên đọc RX trước ghi TX) và cập nhật \texttt{led\_o[2:0]} hoàn toàn bằng phần cứng, không cần CPU mềm.
+    \item \textbf{Lõi đồng xử lý lượng giác (\texttt{cordic\_pipeline}):} Thực hiện tính toán đồng thời $\cos(\phi)$ và $\sin(\phi)$ với độ trễ cố định 19 chu kỳ.
+\end{enumerate}

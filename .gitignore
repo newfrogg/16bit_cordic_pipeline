@@ -1,0 +1,53 @@
+# Verilator / XSim / Waveforms
+runtime/verilator/
+xsim.dir/
+*.vcd
+*.fst
+*.wdb
+*.pb
+
+# Vivado temporary & intermediate files
+.Xil/
+vivado*.jou
+vivado*.log
+vivado*.str
+*.dcp
+
+# Vivado runtime intermediate project dirs (keep reports/ and final .bit)
+runtime/vivado/*/*.cache/
+runtime/vivado/*/*.hw/
+runtime/vivado/*/*.ip_user_files/
+runtime/vivado/*/*.gen/
+runtime/vivado/*/*.srcs/
+runtime/vivado/*/*.sim/
+runtime/vivado/*/*.xpr
+runtime/vivado/*/*.runs/*
+!runtime/vivado/top_wrap/cordic_project.runs/impl_1/
+runtime/vivado/top_wrap/cordic_project.runs/impl_1/*
+!runtime/vivado/top_wrap/cordic_project.runs/impl_1/*.bit
+
+# Demo session logs
+logs/
+
+# LaTeX build auxiliary files (keep main.pdf & sources)
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.lof
+report/*.lot
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
+
+# Python & OS / WSL artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
+~$*
+
+DEMO.md
+DEMO_TRANSCRIPT.docx

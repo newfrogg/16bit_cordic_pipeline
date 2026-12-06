@@ -1,0 +1,89 @@
+% ==============================================================================
+% Chương 11: Kết quả thực nghiệm trên FPGA (Top FPGA Wrapper Experimental Results)
+% Phạm vi: Kết quả chạy thực tế trên phần cứng của Top FPGA Wrapper (top_wrap)
+% ==============================================================================
+
+\noindent\textbf{Phạm vi thực nghiệm:} Chương này ghi lại toàn bộ kết quả chạy kiểm chứng thực tế trên phần cứng của hệ thống \textbf{Top FPGA Wrapper} (\texttt{top\_wrap}: \texttt{cordic\_top\_nexys7.bit}) trên bo mạch \textbf{Digilent Nexys A7-100T} thông qua giao tiếp USB-UART với chương trình điều khiển \texttt{demo\_cordic\_uart.py}.
+
+% ------------------------------------------------------------------------------
+\subsection{Thiết lập thí nghiệm và kiểm chứng kết nối phần cứng}
+\label{subsec:sec11-setup}
+% ------------------------------------------------------------------------------
+
+Hệ thống được nạp tệp bitstream ($3{.}825{.}902\text{ byte}$) từ Mục~\ref{sec:top-impl} lên FPGA \texttt{XC7A100T-1CSG324C} và vận hành ở xung nhịp hệ thống $100\text{ MHz}$ theo luồng giao tiếp ở Mục~\ref{subsec:sec8-demo-flow}:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Kết nối vật lý:} Kit Nexys A7-100T giao tiếp với máy tính qua cổng USB-UART (\texttt{COM10}) tại tốc độ baud $115{.}200\text{ bps}$ (chuẩn \texttt{8N1}); tín hiệu reset ngoài dùng nút \texttt{CPU\_RESETN} (tích cực mức thấp qua bộ đồng bộ 2-FF).
+    \item \textbf{Kiểm chứng 3 trạng thái phần cứng thật:} Trước khi đo chính thức, chương trình được kiểm thử qua 3 bước: (1) chưa cắm cáp USB $\rightarrow$ cảnh báo không tìm thấy cổng COM và thoát ngay; (2) đã cắm cáp USB nhưng chưa nạp \texttt{.bit} $\rightarrow$ mở được cổng FTDI nhưng gửi lệnh bị lỗi \texttt{FPGA RX timeout (received 0B)}; (3) sau khi nạp \texttt{cordic\_top\_nexys7.bit} và bấm \texttt{CPU\_RESETN} $\rightarrow$ cả 3 LED tắt sạch, kết nối và phản hồi 4 byte tức thời.
+    \item \textbf{Giám sát trạng thái phần cứng qua \texttt{led\_o[2:0]}:} Ba đèn LED phản ánh trực tiếp trạng thái RTL: \texttt{led\_o[0]} (\texttt{LD0}) sáng khi đang gửi gói TX 4 byte, \texttt{led\_o[1]} (\texttt{LD1}) bật sáng giữ trạng thái \textit{Done} sau mỗi lệnh \texttt{CMD\_CALC} hợp lệ (tắt khi nhận \texttt{CMD\_NOP} hoặc reset), và \texttt{led\_o[2]} (\texttt{LD2}) nháy báo hoạt động ngắt UART.
+\end{itemize}
+
+% ------------------------------------------------------------------------------
+\subsection{Kết quả kiểm chứng Mode 1 (AUTO): Quét toàn dải và cập nhật Real-Time}
+\label{subsec:sec11-auto}
+% ------------------------------------------------------------------------------
+
+Ở chế độ \textbf{Mode 1 (AUTO)} với $k = 11$, máy tính quét tự động $2^{11} = 2{.}048$ điểm cách đều trên $[-\pi, +\pi]$ (bước góc $\Delta\theta \approx 0{,}0030695\text{ rad}$), hoàn thành toàn bộ $2{.}048/2{.}048$ giao dịch hai chiều qua UART $115{.}200\text{ bps}$ trong $34{,}371\text{ s}$ mà không mất gói. Trong suốt quá trình quét, đồ thị vẽ liên tục từng đợt $128$ mẫu và hộp HUD ở góc dưới phải của cả hai kênh $\sin(\theta)$ và $\cos(\theta)$ tự động cộng dồn, cập nhật \textbf{WCE, MED, NMED, MRED} theo thời gian thực.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{fig11_fpga_auto_2048.png}
+    \caption{Kết quả đo thực nghiệm của \texttt{Top FPGA Wrapper} trên kit Nexys A7-100T ở chế độ Mode 1 (AUTO) với $2{.}048$ mẫu ($k=11$) trên $[-\pi, +\pi]$.}
+    \label{fig:sec11-auto-2048}
+\end{figure}
+
+Bảng~\ref{tab:sec11-auto-metrics} tổng hợp các chỉ số sai số thực đo trên bo mạch Nexys A7-100T từ Hình~\ref{fig:sec11-auto-2048}:
+
+\begin{table}[htbp]
+\centering
+\caption{Thống kê sai số thực nghiệm Mode 1 (AUTO, $2{.}048$ mẫu \texttt{Q3.13}) của \texttt{cordic\_top\_nexys7} trên Nexys A7-100T.}
+\label{tab:sec11-auto-metrics}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{|l|c|c|c|c|c|c|}
+\hline
+\textbf{Kênh đo thực tế} & \textbf{Số mẫu} & \textbf{WCE (abs / LSB)} & \textbf{MED (abs / LSB)} & \textbf{NMED} & \textbf{MRED} & \textbf{eff\_bits} \\
+\hline
+Kênh $\sin(\theta)$ & 2\,048 & $1.861\times 10^{-4}$ / 3.049 & $4.83\times 10^{-5}$ / 0.791 & $2.42\times 10^{-5}$ & $2.612\times 10^{-4}$ & 12.39 \\ \hline
+Kênh $\cos(\theta)$ & 2\,048 & $1.724\times 10^{-4}$ / 2.825 & $4.92\times 10^{-5}$ / 0.806 & $2.46\times 10^{-5}$ & $3.969\times 10^{-4}$ & 12.50 \\ \hline
+\textbf{Gộp toàn phiên} & \textbf{2\,048} & $\mathbf{1.861\times 10^{-4}}$ / \textbf{3.049} & $\mathbf{4.87\times 10^{-5}}$ / \textbf{0.799} & $\mathbf{2.44\times 10^{-5}}$ & $\mathbf{3.291\times 10^{-4}}$ & \textbf{12.39} \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Độ chính xác phần cứng đạt chuẩn:} Toàn bộ $2{.}048$ mẫu đo trên kit khớp \textit{bit-exact} $100\%$ với mô hình toán học và mô phỏng RTL (Chương~\ref{sec:acc-eval}), giữ sai số trung bình $\mathrm{MED} = 0{,}799\,\mathrm{LSB} < 1\,\mathrm{LSB}$ và sai số cực đại $\mathrm{WCE} = 3{,}049\,\mathrm{LSB}$ ($12{,}39\text{ eff\_bits}$).
+    \item \textbf{Đặc tính hiển thị tín hiệu số:} Khi giảm thanh trượt \texttt{Points (k)} (vd $k=5, 6$) hoặc phóng to, đường đặc tuyến thực tế \texttt{Y Approx} thể hiện dạng bậc thang giữ mẫu (\textit{Zero-Order Hold}, \texttt{steps-post}) kèm bước nhảy lượng tử $1\,\mathrm{LSB} = 2^{-14}$ của ngõ ra số học \texttt{Q2.14}, đồng thời chuyển mượt qua các biên góc phần tư $\pm\pi, \pm\pi/2, 0$.
+\end{itemize}
+
+% ------------------------------------------------------------------------------
+\subsection{Kết quả kiểm chứng Mode 2 (MANUAL): Kiểm tra các góc đơn lẻ}
+\label{subsec:sec11-manual}
+% ------------------------------------------------------------------------------
+
+Ở chế độ \textbf{Mode 2 (MANUAL)}, người dùng nhập trực tiếp 6 giá trị góc kiểm thử theo đơn vị độ (\texttt{d}: $0^\circ$, $90^\circ$, $36^\circ$) và radian (\texttt{r}: $0$, $3{,}14$, $1{,}57\text{ rad}$); máy tính lượng tử hóa sang \texttt{Q3.13}, gửi khung 3~byte xuống FPGA và nhận gói 4~byte \texttt{Q2.14}. Bảng~\ref{tab:sec11-manual-samples} ghi nhận đầy đủ 6 mẫu thực đo trên kit Nexys A7-100T, cho thấy chuẩn độ dài vectơ $|v|^2 = \cos^2\theta + \sin^2\theta$ duy trì sát $1{,}0000$ với sai lệch tối đa chỉ $1{,}2\times 10^{-4}$ (riêng góc lẻ $36^\circ$ khi đối chiếu bằng máy tính khoa học cho sai lệch $< 1\,\mathrm{LSB}$).
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả đo thực tế của \texttt{cordic\_top\_nexys7} trên Nexys A7-100T ở chế độ Mode 2 (MANUAL).}
+\label{tab:sec11-manual-samples}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{|l|c|c|c|c|c|}
+\hline
+\textbf{Góc nhập} & \textbf{Khung TX (3B)} & \textbf{Gói RX (4B)} & \textbf{FPGA ($\cos$, $\sin$)} & \textbf{Chuẩn IEEE-754} & \textbf{$|v|^2$} \\
+\hline
+$0^\circ$ (\texttt{d}) & \texttt{01 00 00} & \texttt{40 00 00 02} & $(+1{,}000000,\; +0{,}000122)$ & $(+1{,}000000,\; +0{,}000000)$ & $1{,}000000$ \\ \hline
+$90^\circ$ (\texttt{d}) & \texttt{01 32 44} & \texttt{00 02 40 00} & $(+0{,}000122,\; +1{,}000000)$ & $(-0{,}000004,\; +1{,}000000)$ & $1{,}000000$ \\ \hline
+$36^\circ$ (\texttt{d}) & \texttt{01 14 1B} & \texttt{33 C8 25 9D} & $(+0{,}809082,\; +0{,}587708)$ & $(+0{,}809030,\; +0{,}587767)$ & $1{,}000014$ \\ \hline
+$0\text{ rad}$ (\texttt{r}) & \texttt{01 00 00} & \texttt{40 00 00 02} & $(+1{,}000000,\; +0{,}000122)$ & $(+1{,}000000,\; +0{,}000000)$ & $1{,}000000$ \\ \hline
+$3{,}14\text{ rad}$ (\texttt{r}) & \texttt{01 64 7B} & \texttt{C0 01 00 19} & $(-0{,}999939,\; +0{,}001526)$ & $(-0{,}999999,\; +0{,}001578)$ & $0{,}999880$ \\ \hline
+$1{,}57\text{ rad}$ (\texttt{r}) & \texttt{01 32 3D} & \texttt{00 0E 40 00} & $(+0{,}000854,\; +1{,}000000)$ & $(+0{,}000850,\; +1{,}000000)$ & $1{,}000001$ \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+Khi kết thúc phiên thực nghiệm (\texttt{q}), chương trình gửi khung lệnh \texttt{CMD\_NOP} (\texttt{00 00 00}), tắt đèn \texttt{led\_o[1]} trên bo mạch và đóng cổng UART an toàn.

@@ -1,0 +1,586 @@
+% --------------------------------------------------
+% ----- Setup --------------------------------------
+
+\documentclass[12pt,a4paper,oneside]{article}
+\usepackage[utf8]{vietnam}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{calc}
+\usepackage{lscape}
+\usepackage{graphicx}
+\usepackage{setspace}
+\usepackage[unicode]{hyperref}
+\hypersetup{urlcolor=blue,linkcolor=black,citecolor=black,colorlinks=true} 
+\usepackage{array}
+% \usepackage{enumerate}           
+\usepackage{color}
+\usepackage{subfig}
+\usepackage{amsthm}
+\usepackage{multicol,longtable,amscd}
+\usepackage{diagbox}%Make diagonal lines in tables
+\usepackage{booktabs}
+\usepackage{alltt}
+\usepackage{multirow}
+\usepackage{float}                                  
+\restylefloat{table}
+\usepackage{siunitx}
+\usepackage{lastpage}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{indentfirst}
+\usepackage{caption}
+\usepackage[left=1.6cm, right=1.2cm, top=2.2cm, bottom=1.6cm]{geometry}
+\usepackage{tabularx}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\tcell}[2][c]{\begin{tabular}{@{}#1@{}}#2\end{tabular}}
+% \usepackage{minted} % Disabled: requires -shell-escape and pygmentize (unused outside Source/tmp)
+% \usemintedstyle{default}
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.92, 0.93, 0.93}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+\lstdefinestyle{mystyle}{
+  backgroundcolor=\color{backcolour}, commentstyle=\color{codegreen},
+  keywordstyle=\color{magenta},
+  numberstyle=\tiny\color{codegray},
+  stringstyle=\color{codepurple},
+  basicstyle=\ttfamily\footnotesize,
+  breakatwhitespace=false,         
+  breaklines=true,                 
+  captionpos=b,                    
+  keepspaces=true,                 
+  numbers=left,                    
+  numbersep=5pt,                  
+  showspaces=false,                
+  showstringspaces=false,
+  showtabs=false,                  
+  tabsize=2
+}
+\definecolor{acadbg}{rgb}{0.98,0.98,0.99}
+\definecolor{acadborder}{rgb}{0.75,0.77,0.80}
+\definecolor{acadnavy}{rgb}{0.12,0.23,0.37}
+\definecolor{acadgray}{rgb}{0.42,0.45,0.50}
+\lstdefinestyle{academic}{
+  backgroundcolor=\color{acadbg},
+  rulecolor=\color{acadborder},
+  frame=single,
+  commentstyle=\color{acadgray}\itshape,
+  keywordstyle=\color{acadnavy}\bfseries,
+  numberstyle=\tiny\color{acadgray},
+  stringstyle=\color{black},
+  basicstyle=\ttfamily\scriptsize,
+  breakatwhitespace=false,
+  breaklines=true,
+  captionpos=b,
+  keepspaces=true,
+  numbers=left,
+  numbersep=6pt,
+  showspaces=false,
+  showstringspaces=false,
+  showtabs=false,
+  tabsize=2
+}
+
+
+
+% --------------------------------------------------
+% ----- Header - Footer ----------------------------
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE,LO]{Ho Chi Minh City University of Technology}
+\fancyfoot{}
+\fancyfoot[L]{\small \ttfamily {Bài tập lớn - Thiết kế hệ thống số trên FPGA (EE5427)}}
+\fancyfoot[R]{\ttfamily Trang {\thepage}/\pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.25pt}
+\renewcommand{\footrulewidth}{0.25pt}
+
+\fancypagestyle{customfirst}{
+\fancyhf{}
+\fancyhead[LE,LO]{TRƯỜNG ĐẠI HỌC BÁCH KHOA \\ \textbf{KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH}}
+\fancyfoot{}
+\fancyfoot[L]{\small \ttfamily{Bài tập lớn - Thiết kế hệ thống số trên FPGA (EE5427)}}}
+
+
+
+% --------------------------------------------------
+% ----- First page ---------------------------------
+
+\graphicspath{ {images/}{./}{Picture/} }
+
+\begin{document}
+	%\thispagestyle{headings}
+	%\maketitle
+	\begin{center}
+		ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH
+  
+		TRƯỜNG ĐẠI HỌC BÁCH KHOA
+  
+		\textbf{KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH}
+  
+		\vspace{0.30in} 
+  
+		\begin{figure} [!htbp]
+			\centering			\includegraphics[width=0.35\linewidth]{"Logo.jpg"}
+			\label{fig:logo-bkvien-trang-1}
+		\end{figure}		
+		\vspace{0.2in}		
+	\end{center} 
+ 
+	\begin{center}
+	\large \textbf{THIẾT KẾ HỆ THỐNG SỐ TRÊN FPGA - EE5427}
+        \end{center}
+        
+	\hrulefill 
+	\vspace{3mm}
+	\begin{center}
+	   \Large \textbf{BÁO CÁO BÀI TẬP LỚN}	\\
+            \vspace{3mm}
+	   \Large\textbf{\textit{Đề tài:} Thiết kế CORDIC fixed-point 16-bit để tính sin, cos;\\ khảo sát số iteration, pipeline depth, sai số và PPA\\ (Power - Performance - Area)} \\ 
+            \vspace{3mm}
+	   \mdseries Lớp CH01 - Nhóm 26\
+	\end{center}
+	
+	\hrulefill
+	\vspace{3mm}
+	
+	\begin{itemize}
+
+    \item \bfseries  Giảng viên hướng dẫn \mdseries
+	\begin{itemize}
+            \item \textit{Giảng viên} \hspace{0.825cm} TS. Nguyễn Lý Thiên Trường
+            %\item \textit{Giảng viên thực hành:} \hspace{0.5cm} Lê Bảo Khánh   
+	\end{itemize}
+	\vspace{1mm}  
+      % \item \bfseries Nhóm 26 \mdseries 
+        % \vspace{1mm}
+	   \item \bfseries Danh sách sinh viên thực hiện\mdseries 
+	\begin{enumerate}
+	    \item \mdseries Nguyễn Ngọc Trí     \hspace{1.25cm} -  \hspace{0.5cm} 2670185
+	    \item \mdseries Đỗ Thành Minh       \hspace{1.40cm} -  \hspace{0.5cm} 2670170
+        \item \mdseries Nguyễn Lê Gia Hinh  \hspace{0.60cm} -  \hspace{0.5cm} 2570781
+        \item \mdseries Ngô Trần Anh Quân   \hspace{0.60cm} -  \hspace{0.5cm} 2670177
+	\end{enumerate}
+
+	\end{itemize}
+
+	\vspace{0.8cm}
+	
+\begin{center}
+{\footnotesize TP Hồ Chí Minh, Tháng 12/2026}
+\end{center}
+\onehalfspacing	
+\thispagestyle{empty}
+
+% --------------------------------------------------
+% ----- Work Assignment --------------------------
+\newpage 
+
+  \begin{center}
+	\Large\textbf{PHÂN CÔNG CÔNG VIỆC}
+  \end{center}
+  \vspace{3mm}
+  \begin{center} 
+   \begin{tabular}{||c|>{\centering\arraybackslash}p{4cm}|>{\raggedright\arraybackslash}p{9cm}|c||}
+        \hline 
+        \hline
+         \textbf{STT} & \textbf{Tên thành viên} & \centering\textbf{Phân công công việc} & \textbf{Đánh giá}\\
+         \hline
+          1 &  Nguyễn Ngọc Trí  & - Tìm hiểu source code thực hiện hiện thực bộ tính toán CORDIC cơ bản & 100\% \\
+          & (2670185) & - Task & \\
+          & & - Task & \\
+          & & - Task & \\
+          & & - Task & \\
+         \hline
+          2 &  Đỗ Thành Minh  & - Trình bày lý thuyết và viết khung báo cáo bài tập lớn cho cả nhóm & 100\% \\
+          & (2670170) & - Task & \\
+          & & - Task & \\
+          & & - Task & \\
+          & & - Task & \\
+         \hline
+          3 & Nguyễn Lê Gia Hinh  & - Tìm đọc paper và kiến trúc cải tiến cho bộ tính toán CORDIC & 100\% \\
+          & (2570781) & - Task & \\
+          & & - Task & \\
+          & & - Task & \\
+          & & - Task & \\
+          \hline
+          4 & Ngô Trần Anh Quân  & - Tìm hiểu kiến trúc baseline cho bộ tính toán CORDIC cơ bản & 100\% \\
+          & (2670177) & - Task & \\
+          & & - Task & \\
+          & & - Task & \\
+          & & - Task & \\
+          \hline
+          \hline
+   \end{tabular}
+   \end{center}
+
+
+   
+% --------------------------------------------------
+% ----- Table of contents --------------------------
+ 
+\newpage
+\thispagestyle{empty}
+\tableofcontents  
+\thispagestyle{empty}
+
+
+% --------------------------------------------------
+% ----- Contents -----------------------------------
+
+\newpage
+\setcounter{page}{1}
+
+
+
+% ----- Begin --------------------------------------
+\section{Giới thiệu đề tài}
+    \input{Source/1}
+
+\newpage
+\section{Đặc tả bài toán}
+    \input{Source/2}
+
+\newpage
+\section{Cơ sở lý thuyết}
+    \input{Source/3}
+
+\newpage
+\section{Kiến trúc thiết kế cơ sở}
+    \input{Source/4}
+    % \input{Source/4_new}
+
+\newpage
+\section{Kiến trúc thiết kế tối ưu}
+    % \input{} 
+\subsection{Mục tiêu và phạm vi thiết kế}\label{mux1ee5c-tiuxeau-vuxe0-phux1ea1m-vi-thiux1ebft-kux1ebf}
+
+Mục tiêu của kiến trúc Fully Pipelined là thực hiện phép tính sin và cos bằng CORDIC Rotation Mode với khả năng tiếp nhận liên tục một góc mới tại mỗi chu kỳ clock. Khác với kiến trúc Iterative tái sử dụng một bộ quay cho nhiều chu kỳ, thiết kế pipeline bố trí một phép quay vi mô tại mỗi tầng và chèn thanh ghi giữa các tầng để các mẫu dữ liệu được xử lý đồng thời.
+
+Hai phiên bản có cùng nền tảng thuật toán, số iteration và cách tiền quay góc; sự khác biệt cốt lõi nằm ở tổ chức phần cứng và giao thức điều khiển. Điều này tạo cơ sở so sánh tương đối công bằng về mặt kiến trúc.
+
+\subsection{Thông số cấu hình}\label{thuxf4ng-sux1ed1-cux1ea5u-huxecnh}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{3.4cm}|>{\centering\arraybackslash}m{3.8cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Thông số} & \textbf{Giá trị mặc định} & \multicolumn{1}{c|}{\textbf{Ý nghĩa}} \\
+\hline
+WIDTH & 16 bit & Độ rộng X/Y và đầu ra sin/cos (\texttt{Q2.14}) \\ \hline
+FRAC & 14 bit & Số bit phần lẻ trong biểu diễn fixed-point \\ \hline
+ITERATIONS & 14 & Số phép quay vi mô CORDIC \\ \hline
+PHI\_INT & 2 & Số bit phần nguyên độ lớn góc (\texttt{Q3.13}) \\ \hline
+IN\_W & 16 bit & Độ rộng góc đầu vào (\texttt{Q3.13}) \\ \hline
+GUARD & 2 bit & Số bit bảo vệ mở rộng bus nội bộ \\ \hline
+Pipeline depth & 14 tầng (19 chu kỳ) & Chuẩn hóa, tiền quay, 14 tầng quay (\texttt{PIPE\_STEP=1}) và làm tròn \\ \hline
+\end{tabularx}
+\end{table}
+
+Dữ liệu đầu ra sử dụng số nguyên có dấu 16 bit (\texttt{Q2.14}) với hệ số tỷ lệ $2^{14}$, tương ứng độ phân giải $1\,\text{LSB} = 2^{-14} \approx 6{,}104 \times 10^{-5}$. Góc đầu vào biểu diễn ở dạng \texttt{Q3.13} trên dải $[-\pi, +\pi]$ và được chuẩn hóa trực tiếp trong mô-đun \texttt{cordic\_sin\_cos\_pipelined}.
+
+\subsection{Giao tiếp dữ liệu}\label{giao-tiux1ebfp-dux1eef-liux1ec7u}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{3.4cm}|>{\centering\arraybackslash}m{2.2cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Tín hiệu} & \textbf{Hướng} & \multicolumn{1}{c|}{\textbf{Chức năng}} \\
+\hline
+clk & Input & Clock đồng bộ toàn bộ pipeline \\ \hline
+rst\_n & Input & Reset đồng bộ mức thấp cho chuỗi valid \\ \hline
+valid\_in & Input & Đánh dấu mẫu góc đầu vào hợp lệ \\ \hline
+phi\_in{[}15:0{]} & Input & Góc radian dạng fixed-point có dấu (\texttt{Q3.13}) \\ \hline
+valid\_out & Output & Đánh dấu sin/cos đầu ra hợp lệ \\ \hline
+cos\_out{[}15:0{]} & Output & Kết quả cosine (\texttt{Q2.14}) \\ \hline
+sin\_out{[}15:0{]} & Output & Kết quả sine (\texttt{Q2.14}) \\ \hline
+\end{tabularx}
+\end{table}
+
+Thiết kế sử dụng giao thức valid-only: mỗi cạnh clock có valid\_in = 1 tương ứng một giao dịch mới. Không có ready hoặc stall, nên nguồn và đích phải có khả năng phát/nhận theo nhịp cố định. Khi valid\_out = 0, dữ liệu đầu ra không được xem là kết quả hợp lệ.
+
+\subsection{Chỉ tiêu hiệu năng theo kiến trúc}\label{chux1ec9-tiuxeau-hiux1ec7u-nux103ng-theo-kiux1ebfn-truxfac}
+
+Với N = 16 iteration, pipeline gồm N + 2 = 18 tầng thanh ghi. Mẫu đầu tiên được chốt ở tầng A; kết quả tương ứng được chốt ở tầng cuối sau 17 khoảng chu kỳ clock. Khi pipeline đã đầy, có thể nhận và xuất tối đa một mẫu hợp lệ trên mỗi chu kỳ. Đây là thông lượng lý tưởng, còn tần số clock thực tế phụ thuộc vào đường timing chậm nhất.
+
+\subsection{Thiết kế chi tiết đường dữ liệu (Datapath Architecture)}\label{thiux1ebft-kux1ebf-chi-tiux1ebft-ux111ux1b0ux1eddng-dux1eef-liux1ec7u-datapath-architecture}
+
+\subsubsection{Tổ chức tổng thể}\label{tux1ed5-chux1ee9c-tux1ed5ng-thux1ec3}
+
+Datapath được phân thành ba nhóm xử lý: chuẩn hóa góc (Stage A), tiền quay phần tư và khởi tạo vector (Stage B), và 16 tầng quay CORDIC độc lập. Tại mỗi ranh giới đều có thanh ghi, nhờ đó logic của một tầng không nối tổ hợp trực tiếp xuyên suốt toàn bộ 16 phép quay.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\begin{tabularx}{\textwidth}{|>{\centering\arraybackslash}m{2.8cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}m{4.6cm}|}
+\hline
+\textbf{Tầng} & \multicolumn{1}{c|}{\textbf{Nhiệm vụ}} & \multicolumn{1}{c|}{\textbf{Dữ liệu được lưu}} \\
+\hline
+Stage A & Chuẩn hóa góc về miền làm việc & Góc đã chuẩn hóa \\ \hline
+Stage B & Tiền quay $\pm\pi/2$ và nạp hệ số bù biên độ & X0, Y0, Z0 \\ \hline
+Stage 1--16 & Mỗi tầng thực hiện một phép quay CORDIC & Xi, Yi, Zi \\ \hline
+Đầu ra & Đọc tọa độ từ thanh ghi cuối & cos\_out, sin\_out \\ \hline
+\end{tabularx}
+\end{table}
+
+\subsubsection{Nguyên lý phép quay}\label{nguyuxean-luxfd-phuxe9p-quay}
+
+Mỗi tầng thực hiện ba phép cập nhật: $x(i+1) = x(i) - d(i)\cdot y(i)\cdot 2^{-i}$; $y(i+1) = y(i) + d(i)\cdot x(i)\cdot 2^{-i}$; $z(i+1) = z(i) - d(i)\cdot\operatorname{atan}(2^{-i})$. Hướng quay d(i) được xác định từ dấu của góc dư z(i). Các phép nhân với lũy thừa hai được thay bằng dịch bit, trong khi hệ số bù CORDIC K được đưa vào giá trị khởi tạo vector, tránh bộ nhân ở đầu ra.
+
+Ở pipeline, chỉ số iteration của mỗi tầng là hằng số khi elaboration. Do đó, lượng dịch và hằng số atan tương ứng cũng cố định theo tầng. Ngược lại, iterative cần bộ đếm để chọn lượng dịch và góc quay cho cùng một arithmetic unit. Sự khác biệt này có thể giảm logic lựa chọn trên từng đường quay của pipeline.
+
+\subsubsection{Cơ chế xử lý song song}\label{cux1a1-chux1ebf-xux1eed-luxfd-song-song}
+
+Tại một thời điểm, tầng thứ nhất có thể xử lý mẫu mới nhất, trong khi các tầng phía sau xử lý các mẫu đã đến từ những chu kỳ trước. Vì vậy, số phép quay cần thiết cho một mẫu không giảm, nhưng nhiều mẫu được xử lý chồng lấp. Đây là cải thiện về throughput chứ không phải giảm tổng lượng phép toán của từng mẫu.
+
+Ví dụ, ở chu kỳ ổn định, 16 tầng CORDIC có thể đồng thời thực hiện 16 phép quay thuộc 16 mẫu khác nhau. Trong iterative, một khối quay duy nhất chỉ xử lý một phép quay của một mẫu tại mỗi chu kỳ.
+
+\subsubsection{Đánh đổi tài nguyên và năng lượng}\label{ux111uxe1nh-ux111ux1ed5i-tuxe0i-nguyuxean-vuxe0-nux103ng-lux1b0ux1ee3ng}
+
+Fully pipelined nhân bản 16 khối quay và cần thêm các thanh ghi X/Y/Z giữa các tầng. Vì vậy, area, tải clock tree và công suất động có xu hướng tăng so với iterative. Bù lại, mỗi tầng dùng phép dịch cố định, không cần mạng chọn lượng dịch theo bộ đếm như kiến trúc dùng chung một arithmetic unit. Mức tăng area và power thực tế phải xác định bằng synthesis và power analysis.
+
+\subsection{Thiết kế đường điều khiển và cơ chế điều phối pipeline}\label{thiux1ebft-kux1ebf-ux111ux1b0ux1eddng-ux111iux1ec1u-khiux1ec3n-vuxe0-cux1a1-chux1ebf-ux111iux1ec1u-phux1ed1i-pipeline}
+
+\subsubsection{Vì sao pipeline không cần FSM tuần tự}\label{vuxec-sao-pipeline-khuxf4ng-cux1ea7n-fsm-tuux1ea7n-tux1ef1}
+
+Trong iterative, FSM điều khiển các pha IDLE, NORM, RUN và DONE, đồng thời sử dụng bộ đếm để chọn iteration. Trong fully pipelined, các phép quay được bố trí cố định theo không gian, nên không cần FSM chuyển lần lượt qua 16 iteration. Đường điều khiển được đơn giản hóa thành cơ chế theo dõi valid song song với đường dữ liệu.
+
+\subsubsection{Chuỗi valid 18 tầng}\label{chuux1ed7i-valid-18-tux1ea7ng}
+
+Mạch điều khiển dùng thanh ghi dịch 18 bit. Mỗi cạnh lên clock, valid\_in được chốt vào bit đầu tiên và các bit valid cũ dịch sang tầng tiếp theo. valid\_out lấy từ bit cuối, nên được căn chỉnh với dữ liệu đã đi qua Stage A, Stage B và 16 tầng quay. Khi rst\_n ở mức thấp tại cạnh clock, chuỗi valid bị xóa, làm mất hiệu lực các giao dịch đang chờ.
+
+Các thanh ghi datapath không được reset trong RTL hiện tại. Cách làm này có thể giảm nhu cầu reset trên datapath, nhưng yêu cầu hệ thống chỉ sử dụng cos\_out/sin\_out khi valid\_out = 1. Ngoài ra, datapath vẫn cập nhật khi valid\_in = 0; đây là một điểm cần xem xét nếu tối ưu công suất.
+
+\subsubsection{So sánh điều khiển}\label{so-suxe1nh-ux111iux1ec1u-khiux1ec3n}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{4.2cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Tiêu chí} & \multicolumn{1}{c|}{\textbf{Iterative}} & \multicolumn{1}{c|}{\textbf{Fully Pipelined}} \\
+\hline
+Điều phối & FSM + bộ đếm iteration & Valid shift register \\ \hline
+Nhận dữ liệu & Chỉ khi IDLE & Mỗi clock \\ \hline
+Lựa chọn phép quay & Theo bộ đếm động & Cố định theo vị trí stage \\ \hline
+Báo kết quả & done một chu kỳ & valid\_out theo từng mẫu \\ \hline
+Dừng pipeline & Không có cơ chế stall tổng quát & Không có ready/stall \\ \hline
+Độ phức tạp điều khiển & Quản lý nhiều trạng thái & Điều phối valid đơn giản hơn \\ \hline
+\end{tabularx}
+\end{table}
+\newpage
+\section{Thiết kế phần cứng bằng Verilog/System Verilog/VHDL}
+    \input{Source/6}
+
+\newpage
+\section{Mô phỏng và kiểm chứng}
+    \input{Source/7}
+
+\newpage
+\section{Đánh giá hiệu năng và công suất}\label{sec:ppa-eval}
+    \input{Source/9}
+
+\newpage
+\section{Đánh giá độ chính xác}\label{sec:acc-eval}
+    \input{Source/10}
+
+\newpage
+\section{Tổng hợp và triển khai trên FPGA}\label{sec:top-impl}
+    \input{Source/8}
+
+\newpage
+\section{Kết quả thực nghiệm trên FPGA}\label{sec:fpga-exp}
+    \input{Source/11}
+
+\newpage
+\section{Kết luận}
+    \input{Source/12}
+
+% \newpage
+% \section{format tạm}
+%     \input{Source/tmp}
+
+% ----------------------------------------------------------
+% Tài liệu tham khảo
+\newpage
+\section{Tài liệu tham khảo}
+\renewcommand{\refname}{}
+\vspace{-1.2cm}
+\begin{thebibliography}{10}
+\bibitem{ref-volder1959}
+J.~E.~Volder, ``The CORDIC trigonometric computing technique,'' \textit{IRE Transactions on Electronic Computers}, vol. EC-8, no. 3, pp. 330--334, Sep. 1959.
+
+\bibitem{ref-walther1971}
+J.~S.~Walther, ``A unified algorithm for elementary functions,'' in \textit{Proceedings of the Spring Joint Computer Conference (AFIPS)}, Atlantic City, NJ, USA, May 1971, pp. 379--385.
+
+\bibitem{ref-andraka1998}
+R.~Andraka, ``A survey of CORDIC algorithms for FPGA based computers,'' in \textit{Proceedings of the 1998 ACM/SIGDA 6th International Symposium on Field Programmable Gate Arrays (FPGA '98)}, Monterey, CA, USA, 1998, pp. 191--200.
+
+\bibitem{ref-meyerbaese2001}
+U.~Meyer-Baese, \textit{Digital Signal Processing with Field Programmable Gate Arrays}, Berlin, Heidelberg: Springer-Verlag, 2001.
+
+\bibitem{ref-meher2009}
+P.~K.~Meher, J.~Valls, T.-B.~Juang, K.~Sridharan, and K.~Maharatna, ``50 Years of CORDIC: Algorithms, Architectures, and Applications,'' \textit{IEEE Transactions on Circuits and Systems I: Regular Papers}, vol. 56, no. 9, pp. 1893--1907, Sep. 2009.
+
+\bibitem{ref-schweers1994}
+R.~J.~Schweers, ``Descripción en VHDL de arquitecturas para implementar el algoritmo CORDIC,'' Thesis, Facultad de Informática, Universidad Nacional de La Plata, 1994.
+
+\bibitem{ref-martinez2007}
+A.~P.~L.~Martinez, ``A fixed-point implementation of the expanded hyperbolic CORDIC algorithm,'' \textit{Latin American Applied Research}, vol. 37, no. 1, pp. 85--91, Jan. 2007.
+
+\bibitem{ref-deprettere1984}
+E.~F.~Deprettere, P.~Dewilde, and R.~Udo, ``Pipelined CORDIC architectures for fast VLSI filtering and array processing,'' in \textit{IEEE International Conference on Acoustics, Speech, and Signal Processing (ICASSP '84)}, Mar. 1984, vol. 9, pp. 256--259.
+
+\bibitem{ref-chastand2024}
+A.~Chastand, M.~Strizak, J.~Bekric, and P.~Romet, ``Efficient DDFS Architecture with Pipelined CORDIC for High-Frequency Signal Generation on FPGA,'' \textit{Preprint / ResearchGate}, Dec. 2024.
+
+\bibitem{ref-li2016}
+J.~Li, J.~Fang, B.~Li, and Y.~Zhao, ``Study of CORDIC algorithm based on FPGA,'' in \textit{2016 Chinese Control and Decision Conference (CCDC)}, Yinchuan, China, 2016, pp. 4338--4343.
+
+\bibitem{ref-dds2026}
+Research Team, ``A Resource-Efficient Iterative CORDIC-based Direct Digital
+% \bibitem{} Slide bài giảng môn học \textit{Mạng máy tính - Computer Network} của thầy Nguyễn Lê Duy Lai.
+
+% \bibitem{} Các video hướng dẫn môn học \textit{Mạng máy tính} trên BKEL.
+
+% \bibitem{} Các bài lab hướng dẫn sử dụng và thiết kế mạng Cisco Packet Tracer của môn học \textit{Mạng máy tính}.
+
+% \bibitem{} Jim Kurose, Keith Ross, \textit{Computer Networking: A Top Down Approach 8th edition}, Pearson, 2020 
+
+% \bibitem{} Mạng LAN, WAN và MAN là gì? Có gì khác nhau? Phân biệt như thế nào? \\
+% \textit{Truy cập tại: } https://www.thegioididong.com/hoi-dap/huong-dan-phan-biet-cac-loai-mang-lan-wan-va-man-1237683
+
+% \bibitem{} DMZ  \\
+% \textit{Truy cập tại: } https://en.wikipedia.org/wiki/DMZ\_(computing)
+
+
+% \bibitem{} Firewall (construction)  \\
+% \textit{Truy cập tại: } https://en.wikipedia.org/wiki/Firewall\_(construction)
+
+% \bibitem{} Cisco Packet Tracer Projects  \\
+% \textit{Truy cập tại: } https://www.youtube.com/playlist?list=PLyEymK89ZUabd7h9FK4dGVdONbxFEJoyk
+
+\bibitem{ref-web1} A survey of CORDIC algorithms for FPGA based computers \\
+\textit{Truy cập tại:} \url{https://www.researchgate.net/publication/2411231\_A\_survey\_of\_CORDIC\_algorithms\_for\_FPGA\_based\_computers}
+
+\bibitem{ref-web2} A comparison of pipelined parallel and iterative CORDIC design on FPGA \\
+\textit{Truy cập tại:} \url{https://www.researchgate.net/publication/224175607\_A\_comparison\_of\_pipelined\_parallel\_and\_iterative\_CORDIC\_design\_on\_FPGA}
+
+\bibitem{ref-web3} Error Analysis of CORDIC Processor with FPGA Implementation \\
+\textit{Truy cập tại:} \url{https://arxiv.org/abs/2308.01025}
+
+\bibitem{ref-web4} CORDIC Architectures: A Survey \\
+\textit{Truy cập tại:} \url{https://onlinelibrary.wiley.com/doi/10.1155/2010/794891}
+ 
+
+\end{thebibliography}
+
+% ----------------------------------------------------------
+% Phụ lục: Toàn bộ mã nguồn RTL và ràng buộc dự án Vivado
+\newpage
+\appendix
+\section*{Phụ lục: Toàn bộ mã nguồn RTL và ràng buộc dự án Vivado}
+\addcontentsline{toc}{section}{Phụ lục: Toàn bộ mã nguồn RTL và ràng buộc dự án Vivado}
+
+Phần phụ lục này tổng hợp đầy đủ 8 tệp mã nguồn SystemVerilog tổng hợp được (\texttt{cordic/rtl/}) và 2 tệp ràng buộc vật lý/xung nhịp (\texttt{cordic/xdc/}), được sắp xếp theo đúng cấu trúc thư mục \texttt{cordic/} của dự án (gồm nhóm dùng chung \texttt{common}, lõi cơ sở \texttt{baseline}, lõi tối ưu \texttt{pipeline}, mô-đun đỉnh \texttt{top} và ràng buộc \texttt{xdc}).
+
+\subsection*{A.1. Nhóm mô-đun dùng chung (\texttt{cordic/rtl/common/})}
+
+\subsubsection*{A.1.1. Gói hằng số và hàm chuyển đổi dấu phẩy tĩnh (\texttt{cordic\_pkg.sv})}
+\lstinputlisting[
+  style=academic,
+  language=Verilog,
+  caption={Mã nguồn \texttt{cordic/rtl/common/cordic\_pkg.sv} định nghĩa hằng số $\pi$ và hàm chuyển đổi dấu phẩy tĩnh.},
+  label={lst:app-cordic-pkg}
+]{cordic/rtl/common/cordic_pkg.sv}
+
+\subsubsection*{A.1.2. Bộ chọn hiệu chỉnh chuẩn hóa góc (\texttt{cordic\_norm\_sel.sv})}
+\lstinputlisting[
+  style=academic,
+  language=Verilog,
+  caption={Mã nguồn \texttt{cordic/rtl/common/cordic\_norm\_sel.sv} chọn lượng bù chuẩn hóa góc tổ hợp.},
+  label={lst:app-norm-sel}
+]{cordic/rtl/common/cordic_norm_sel.sv}
+
+\subsubsection*{A.1.3. Đường ống chuẩn hóa góc đầu vào (\texttt{cordic\_angle\_norm\_pipe.sv})}
+\lstinputlisting[
+  style=academic,
+  language=Verilog,
+  caption={Mã nguồn \texttt{cordic/rtl/common/cordic\_angle\_norm\_pipe.sv} chuẩn hóa góc về {$[-\pi, +\pi]$} qua 1 tầng thanh ghi.},
+  label={lst:app-angle-norm}
+]{cordic/rtl/common/cordic_angle_norm_pipe.sv}
+
+\subsubsection*{A.1.4. Tầng vi xoay CORDIC cơ sở (\texttt{cordic\_rot\_stage.sv})}
+\lstinputlisting[
+  style=academic,
+  language=Verilog,
+  caption={Mã nguồn \texttt{cordic/rtl/common/cordic\_rot\_stage.sv} thực hiện một bước vi xoay CORDIC chế độ Rotation.},
+  label={lst:app-rot-stage}
+]{cordic/rtl/common/cordic_rot_stage.sv}
+
+\subsection*{A.2. Lõi thiết kế cơ sở (\texttt{cordic/rtl/baseline/})}
+
+\subsubsection*{A.2.1. Lõi CORDIC tuần tự lặp FSM (\texttt{cordic\_baseline.sv})}
+\lstinputlisting[
+  style=academic,
+  language=Verilog,
+  caption={Mã nguồn \texttt{cordic/rtl/baseline/cordic\_baseline.sv} thực hiện kiến trúc tuần tự lặp (FSM) dùng cho đối chứng.},
+  label={lst:app-cordic-baseline}
+]{cordic/rtl/baseline/cordic_baseline.sv}
+
+\subsection*{A.3. Lõi thiết kế tối ưu đường ống (\texttt{cordic/rtl/pipeline/})}
+
+\subsubsection*{A.3.1. Lõi đường ống xoay CORDIC (\texttt{cordic\_core\_pipe.sv})}
+\lstinputlisting[
+  style=academic,
+  language=Verilog,
+  caption={Mã nguồn \texttt{cordic/rtl/pipeline/cordic\_core\_pipe.sv} ghép nối tiếp các tầng vi xoay theo tham số \texttt{PIPE\_STEP}.},
+  label={lst:app-core-pipe}
+]{cordic/rtl/pipeline/cordic_core_pipe.sv}
+
+\subsubsection*{A.3.2. Mô-đun lõi CORDIC Pipelined hoàn chỉnh (\texttt{cordic\_pipeline.sv})}
+\lstinputlisting[
+  style=academic,
+  language=Verilog,
+  caption={Mã nguồn \texttt{cordic/rtl/pipeline/cordic\_pipeline.sv} tích hợp chuẩn hóa góc, lõi đường ống và làm tròn ngõ ra.},
+  label={lst:app-cordic-pipe}
+]{cordic/rtl/pipeline/cordic_pipeline.sv}
+
+\subsection*{A.4. Mô-đun đỉnh Top FPGA Wrapper (\texttt{cordic/rtl/top/})}
+
+\subsubsection*{A.4.1. Mô-đun đỉnh giao tiếp UART trên Nexys A7 (\texttt{cordic\_top\_nexys7.sv})}
+\lstinputlisting[
+  style=academic,
+  language=Verilog,
+  linerange={19-357},
+  firstnumber=19,
+  caption={Mã nguồn SystemVerilog đầy đủ của mô-đun đỉnh \texttt{cordic/rtl/top/cordic\_top\_nexys7.sv}.},
+  label={lst:app-top-sv}
+]{cordic/rtl/top/cordic_top_nexys7.sv}
+
+\subsection*{A.5. Tệp ràng buộc Vivado XDC (\texttt{cordic/xdc/})}
+
+\subsubsection*{A.5.1. Ràng buộc xung nhịp thuần lõi OOC (\texttt{cordic\_core\_ooc.xdc})}
+\lstinputlisting[
+  style=academic,
+  caption={Tệp ràng buộc xung nhịp Out-of-Context \texttt{cordic/xdc/cordic\_core\_ooc.xdc} dùng chung cho \texttt{baseline} và \texttt{pipeline}.},
+  label={lst:app-ooc-xdc}
+]{cordic/xdc/cordic_core_ooc.xdc}
+
+\subsubsection*{A.5.2. Ràng buộc chân cắm và xung nhịp Top Wrapper (\texttt{nexys\_a7\_cordic.xdc})}
+\lstinputlisting[
+  style=academic,
+  caption={Tệp ràng buộc vật lý \texttt{cordic/xdc/nexys\_a7\_cordic.xdc} cho Nexys A7-100T.},
+  label={lst:app-top-xdc}
+]{cordic/xdc/nexys_a7_cordic.xdc}
+
+\end{document}  

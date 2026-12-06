@@ -1,0 +1,173 @@
+% ==============================================================================
+% Chương 9: Đánh giá độ chính xác (Accuracy Evaluation - Pipeline Version)
+% Phạm vi: Đánh giá độ chính xác số học của phiên bản cordic_pipeline
+% ==============================================================================
+
+\noindent\textbf{Phạm vi đánh giá:} Chương này đánh giá độ chính xác số học của \textbf{phiên bản đường ống \texttt{cordic\_pipeline}} (\texttt{W16\_F14\_AF13\_PI2\_IT14\_PS1\_G2}, ngõ ra 16-bit \texttt{Q2.14}) so với chuẩn dấu phẩy động IEEE-754 trên toàn dải góc đầu vào \texttt{Q3.13}, đồng thời đối chứng chéo giữa mô hình toán học và mô phỏng RTL Verilator (\texttt{tb\_cordic\_compare}, \texttt{tb\_cordic\_pipeline}). Do lõi cơ sở \texttt{cordic\_baseline} dùng chung hoàn toàn chuẩn số học, số bit bảo vệ và cơ chế làm tròn, hai phiên bản đạt độ chính xác khớp \textit{bit-exact} 100\%; phần kiểm chứng thực nghiệm trên bo mạch Nexys A7-100T qua UART của hệ thống \texttt{Top FPGA Wrapper} được trình bày riêng ở Mục~\ref{sec:fpga-exp}.
+
+% ------------------------------------------------------------------------------
+\subsection{Phương pháp đánh giá và định nghĩa các chỉ số sai số}
+\label{subsec:sec10-methodology}
+% ------------------------------------------------------------------------------
+
+Phép đo thực hiện quét vét cạn toàn bộ $M = 51{.}471$ mã góc hợp lệ $\theta_k = \text{code}_k \cdot 2^{-13}$ trên đoạn $[-\pi, +\pi]$ (định dạng \texttt{Q3.13}) và đối chiếu với chuẩn vàng \texttt{math.sin}/\texttt{math.cos} (IEEE-754). Ngõ ra \texttt{Q2.14} có độ phân giải $1\,\mathrm{LSB} = 2^{-14} \approx 6{,}1035 \times 10^{-5}$ và dải biên độ toàn miền $\mathrm{range\_span} = 2{,}0$. Với $y_{\mathrm{approx}}(\theta_k)$ là kết quả của \texttt{cordic\_pipeline} và $y_{\mathrm{exact}}(\theta_k)$ là giá trị chuẩn, năm chỉ số sai số và số bit hiệu dụng (\texttt{eff\_bits}) được định nghĩa như sau:
+\begin{align}
+    \mathrm{ED}(\theta_k) &= \left|\, y_{\mathrm{approx}}(\theta_k) - y_{\mathrm{exact}}(\theta_k) \,\right|, &
+    \mathrm{WCE} &= \max_{1 \le k \le M} \mathrm{ED}(\theta_k), \label{eq:sec10-ed-wce} \\
+    \mathrm{MED} &= \frac{1}{M} \sum_{k=1}^{M} \mathrm{ED}(\theta_k), &
+    \mathrm{NMED} &= \frac{\mathrm{MED}}{2{,}0}, \label{eq:sec10-med-nmed} \\
+    \mathrm{MRED} &= \frac{1}{M_{\mathrm{nz}}} \sum_{|y_{\mathrm{exact}}(\theta_k)| > 10^{-4}} \frac{\mathrm{ED}(\theta_k)}{\left|\, y_{\mathrm{exact}}(\theta_k) \,\right|}, &
+    \mathrm{eff\_bits} &= -\log_2(\mathrm{WCE}), \label{eq:sec10-mred-enob}
+\end{align}
+trong đó ngưỡng bảo vệ $\varepsilon_{\mathrm{guard}} = 10^{-4}$ loại trừ các điểm tiệm cận $0$ khi tính $\mathrm{MRED}$ ($M_{\mathrm{nz}} = 51{.}470$ cho $\sin$ và $51{.}469$ cho $\cos$).
+
+% ------------------------------------------------------------------------------
+\subsection{Khảo sát hội tụ sai số theo \texttt{ITERATIONS} và \texttt{GUARD}}
+\label{subsec:sec10-convergence}
+% ------------------------------------------------------------------------------
+
+Bảng~\ref{tab:sec10-sweep-g2}, Bảng~\ref{tab:sec10-sweep-guard} và Hình~\ref{fig:sec10-convergence} trình bày sự hội tụ sai số của \texttt{cordic\_pipeline} khi thay đổi số vòng lặp $N \in \{4 \dots 18\}$ và số bit bảo vệ $G \in \{0, 1, 2, 4\}$ trên toàn miền \texttt{Q3.13}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Hội tụ sai số trên kênh $\sin(\theta)$ và $\cos(\theta)$ của \texttt{cordic\_pipeline} theo \texttt{ITERATIONS} tại \texttt{GUARD = 2} ($51{.}471$ điểm \texttt{Q3.13}).}
+    \label{tab:sec10-sweep-g2}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{|c|c|c|c|c|c|c|c|c|c|}
+        \hline
+        \multirow{2}{*}{\textbf{ITER}} & \multicolumn{4}{c|}{\textbf{Kênh $\sin(\theta)$}} & \multicolumn{4}{c|}{\textbf{Kênh $\cos(\theta)$}} & \textbf{Gộp} \\
+        \cline{2-9}
+        & \textbf{WCE} & \textbf{MED} & \textbf{NMED} & \textbf{MRED} & \textbf{WCE} & \textbf{MED} & \textbf{NMED} & \textbf{MRED} & \textbf{eff\_bits} \\
+        \hline
+        4  & $1.242\times 10^{-1}$ & $3.909\times 10^{-2}$ & $1.954\times 10^{-2}$ & $3.670\times 10^{-1}$ & $1.242\times 10^{-1}$ & $3.909\times 10^{-2}$ & $1.954\times 10^{-2}$ & $3.651\times 10^{-1}$ & 3.01 \\ \hline
+        6  & $3.120\times 10^{-2}$ & $9.890\times 10^{-3}$ & $4.945\times 10^{-3}$ & $1.094\times 10^{-1}$ & $3.119\times 10^{-2}$ & $9.890\times 10^{-3}$ & $4.945\times 10^{-3}$ & $1.088\times 10^{-1}$ & 5.00 \\ \hline
+        8  & $7.813\times 10^{-3}$ & $2.467\times 10^{-3}$ & $1.234\times 10^{-3}$ & $2.862\times 10^{-2}$ & $7.818\times 10^{-3}$ & $2.467\times 10^{-3}$ & $1.234\times 10^{-3}$ & $2.835\times 10^{-2}$ & 7.00 \\ \hline
+        10 & $1.981\times 10^{-3}$ & $6.205\times 10^{-4}$ & $3.103\times 10^{-4}$ & $5.564\times 10^{-3}$ & $1.994\times 10^{-3}$ & $6.205\times 10^{-4}$ & $3.103\times 10^{-4}$ & $5.522\times 10^{-3}$ & 8.97 \\ \hline
+        12 & $5.607\times 10^{-4}$ & $1.584\times 10^{-4}$ & $7.918\times 10^{-5}$ & $1.668\times 10^{-3}$ & $5.543\times 10^{-4}$ & $1.584\times 10^{-4}$ & $7.921\times 10^{-5}$ & $1.653\times 10^{-3}$ & 10.80 \\ \hline
+        \textbf{14*} & $\mathbf{2.122\times 10^{-4}}$ & $\mathbf{4.835\times 10^{-5}}$ & $\mathbf{2.418\times 10^{-5}}$ & $\mathbf{3.811\times 10^{-4}}$ & $\mathbf{2.165\times 10^{-4}}$ & $\mathbf{4.864\times 10^{-5}}$ & $\mathbf{2.432\times 10^{-5}}$ & $\mathbf{3.869\times 10^{-4}}$ & \textbf{12.17} \\ \hline
+        16 & $1.837\times 10^{-4}$ & $2.933\times 10^{-5}$ & $1.467\times 10^{-5}$ & $1.866\times 10^{-4}$ & $1.881\times 10^{-4}$ & $2.967\times 10^{-5}$ & $1.483\times 10^{-5}$ & $1.951\times 10^{-4}$ & 12.38 \\ \hline
+        18$^\dagger$ & $1.837\times 10^{-4}$ & $2.890\times 10^{-5}$ & $1.445\times 10^{-5}$ & $1.584\times 10^{-4}$ & $1.881\times 10^{-4}$ & $3.251\times 10^{-5}$ & $1.626\times 10^{-5}$ & $1.874\times 10^{-4}$ & 12.38 \\
+        \hline
+    \end{tabular}%
+    }
+    \vspace{2pt}
+    {\footnotesize \textit{Ghi chú}: Dấu \textbf{*} là cấu hình triển khai (\texttt{IT=14, G=2}); dấu $^\dagger$ là điểm mở rộng trên mô hình toán ($N=18$).}
+\end{table}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Ảnh hưởng của số bit bảo vệ \texttt{GUARD} ($G \in \{0, 1, 2, 4\}$) lên sai số gộp hai kênh (đơn vị $1\,\mathrm{LSB} = 2^{-14}$).}
+    \label{tab:sec10-sweep-guard}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{|c|c|c|c|c|c|c|c|c|c|c|c|c|}
+        \hline
+        \multirow{2}{*}{\textbf{ITER}} & \multicolumn{3}{c|}{\textbf{GUARD = 0}} & \multicolumn{3}{c|}{\textbf{GUARD = 1}} & \multicolumn{3}{c|}{\textbf{GUARD = 2 (Chọn)}} & \multicolumn{3}{c|}{\textbf{GUARD = 4}} \\
+        \cline{2-13}
+        & \tcell{\textbf{WCE}\\\textbf{(LSB)}} & \tcell{\textbf{MED}\\\textbf{(LSB)}} & \tcell{\textbf{eff}\\\textbf{(bit)}} & \tcell{\textbf{WCE}\\\textbf{(LSB)}} & \tcell{\textbf{MED}\\\textbf{(LSB)}} & \tcell{\textbf{eff}\\\textbf{(bit)}} & \tcell{\textbf{WCE}\\\textbf{(LSB)}} & \tcell{\textbf{MED}\\\textbf{(LSB)}} & \tcell{\textbf{eff}\\\textbf{(bit)}} & \tcell{\textbf{WCE}\\\textbf{(LSB)}} & \tcell{\textbf{MED}\\\textbf{(LSB)}} & \tcell{\textbf{eff}\\\textbf{(bit)}} \\
+        \hline
+        4  & 2037.84 & 640.39 & 3.01  & 2036.84 & 640.41 & 3.01  & 2034.84 & 640.40 & 3.01  & 2035.62 & 640.39 & 3.01  \\ \hline
+        6  & 514.06  & 162.06 & 4.99  & 512.06  & 162.03 & 5.00  & 511.15  & 162.03 & 5.00  & 511.15  & 162.04 & 5.00  \\ \hline
+        8  & 130.11  & 40.44  & 6.98  & 128.08  & 40.43  & 7.00  & 128.08  & 40.42  & 7.00  & 127.43  & 40.42  & 7.01  \\ \hline
+        10 & 36.11   & 10.27  & 8.83  & 33.31   & 10.19  & 8.94  & 32.67   & 10.17  & 8.97  & 31.79   & 10.16  & 9.01  \\ \hline
+        12 & 14.11   & 2.98   & 10.18 & 10.44   & 2.69   & 10.62 & 9.19    & 2.60   & 10.80 & 8.35    & 2.56   & 10.94 \\ \hline
+        \textbf{14} & 10.11 & 1.76 & 10.66 & 5.44 & 1.08 & 11.56 & \textbf{3.55} & \textbf{0.79} & \textbf{12.17} & 2.62 & 0.70 & 12.61 \\ \hline
+        16 & 10.11   & 1.70   & 10.66 & 5.08    & 0.95   & 11.65 & 3.08    & 0.48   & 12.38 & 1.34    & 0.30   & 13.58 \\ \hline
+        18$^\dagger$ & 10.11 & 2.19 & 10.66 & 5.15 & 0.99 & 11.63 & 3.08 & 0.50 & 12.38 & 1.06 & 0.27 & 13.92 \\
+        \hline
+    \end{tabular}%
+    }
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{fig10_error_convergence.png}
+    \caption{Đường cong hội tụ sai số cực đại WCE (a) và sai số trung bình MED/NMED (b) theo \texttt{ITERATIONS} và \texttt{GUARD}.}
+    \label{fig:sec10-convergence}
+\end{figure}
+
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Vùng hội tụ mũ ($N \le 12$):} Sai số góc dư $\approx 2^{-(N-1)}$ chiếm ưu thế nên cứ tăng thêm 2 vòng lặp, cả $\mathrm{WCE}$ và $\mathrm{MED}$ đều giảm xấp xỉ $4\times$ ($+2\text{ eff\_bits}$).
+    \item \textbf{Bão hòa khi \texttt{GUARD = 0} ($N \ge 14$):} Thiếu bit bảo vệ khiến nhiễu cắt cụt tích lũy khóa cứng $\mathrm{WCE}$ ở $10{,}11\text{ LSB}$, thậm chí làm $\mathrm{MED}$ tăng ngược ở $N=18$ ($2{,}19\text{ LSB}$) do dịch bit vượt độ rộng phần lẻ.
+    \item \textbf{Hiệu quả của \texttt{GUARD = 2}:} Mở rộng bus nội bộ thêm 2 bit kết hợp làm tròn \textit{round-half-up} giúp tại $N=14$ giảm $\mathrm{WCE}$ đi $64{,}9\%$ (còn $3{,}55\text{ LSB}$), đưa $\mathrm{MED}$ xuống dưới $1\text{ LSB}$ ($0{,}79\text{ LSB}$) và đạt \textbf{12,17 eff\_bits}.
+\end{itemize}
+
+% ------------------------------------------------------------------------------
+\subsection{Kiểm chứng mô phỏng RTL \texttt{cordic\_pipeline} và Đánh đổi Pareto}
+\label{subsec:sec10-comparison}
+% ------------------------------------------------------------------------------
+
+Bảng~\ref{tab:sec10-arch-comparison} tổng hợp 5 chỉ số sai số của \texttt{cordic\_pipeline} qua các cấu hình (\texttt{IT8 G0}, \texttt{IT14 G0}, \texttt{IT14 G2}); Bảng~\ref{tab:sec10-crosscheck} đối chứng chéo giữa mô hình toán học vét cạn trên \texttt{Q3.13} với kết quả chạy mô phỏng RTL bằng Verilator 5.050 (\texttt{tb\_cordic\_compare} và \texttt{tb\_cordic\_pipeline}).
+
+\begin{table}[htbp]
+    \centering
+    \caption{Độ chính xác của phiên bản \texttt{cordic\_pipeline} (16-bit \texttt{Q2.14}) trên toàn miền $51{.}471$ điểm \texttt{Q3.13}.}
+    \label{tab:sec10-arch-comparison}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{|l|c|c|c|c|c|c|c|c|c|}
+        \hline
+        \textbf{Cấu hình \texttt{cordic\_pipeline}} & \textbf{Kênh} & \tcell{\textbf{WCE}\\\textbf{(abs)}} & \tcell{\textbf{WCE}\\\textbf{(LSB)}} & \tcell{\textbf{MED}\\\textbf{(abs)}} & \tcell{\textbf{MED}\\\textbf{(LSB)}} & \textbf{NMED} & \textbf{MRED} & \tcell{\textbf{RMS}\\\textbf{(LSB)}} & \tcell{\textbf{eff\_bits}\\\textbf{(bit)}} \\
+        \hline
+        \texttt{cordic\_pipeline} (\texttt{IT=8, G=0}) & Gộp & $7.941\times 10^{-3}$ & 130.11 & $2.469\times 10^{-3}$ & 40.44 & $1.234\times 10^{-3}$ & $2.853\times 10^{-2}$ & 51.91 & 6.98 \\ \hline
+        \texttt{cordic\_pipeline} (\texttt{IT=14, G=0}) & Gộp & $6.172\times 10^{-4}$ & 10.11 & $1.076\times 10^{-4}$ & 1.76 & $5.382\times 10^{-5}$ & $7.432\times 10^{-4}$ & 2.22 & 10.66 \\ \hline
+        \multirow{3}{*}{\tcell[l]{\textbf{\texttt{cordic\_pipeline} (Mặc định)}\\(\texttt{W16\_F14\_AF13\_IT14\_PS1\_G2})}}
+            & $\sin(\theta)$ & $2.122\times 10^{-4}$ & 3.48 & $4.835\times 10^{-5}$ & 0.79 & $2.418\times 10^{-5}$ & $3.811\times 10^{-4}$ & 0.98 & 12.20 \\ \cline{2-10}
+            & $\cos(\theta)$ & $2.165\times 10^{-4}$ & 3.55 & $4.864\times 10^{-5}$ & 0.80 & $2.432\times 10^{-5}$ & $3.869\times 10^{-4}$ & 0.99 & 12.17 \\ \cline{2-10}
+            & \textbf{Gộp} & $\mathbf{2.165\times 10^{-4}}$ & \textbf{3.55} & $\mathbf{4.850\times 10^{-5}}$ & \textbf{0.79} & $\mathbf{2.425\times 10^{-5}}$ & $\mathbf{3.840\times 10^{-4}}$ & \textbf{0.99} & \textbf{12.17} \\
+        \hline
+    \end{tabular}%
+    }
+    \vspace{2pt}
+    {\footnotesize \textit{Ghi chú}: Lõi \texttt{cordic\_baseline} (\texttt{IT=14, G=2}) đạt thông số giống hệt từng bit với hàng mặc định trên ($1\,\mathrm{LSB} = 2^{-14}$).}
+\end{table}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Kiểm chứng chéo độ chính xác giữa mô hình toán học và mô phỏng RTL Verilator cho \texttt{cordic\_pipeline}.}
+    \label{tab:sec10-crosscheck}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{|l|c|c|c|c|c|}
+        \hline
+        \textbf{Nguồn kiểm chứng} & \textbf{Số điểm} & \textbf{WCE (abs / LSB)} & \textbf{RMS / MED (LSB)} & \textbf{Bias / NMED} & \textbf{eff\_bits} \\
+        \hline
+        Mô hình vét cạn \texttt{Q3.13} (Gộp) & 51\,471 & $2.165\times 10^{-4}$ / 3.548 & $\mathrm{MED}=0.795$ ($\mathrm{RMS}=1.019$) & $\mathrm{NMED}=2.425\times 10^{-5}$ & 12.17 \\ \hline
+        Verilator \texttt{tb\_cordic\_compare} (\texttt{cordic\_pipeline}) & 12\,868 & $2.122\times 10^{-4}$ / 3.477 & $\mathrm{RMS}=1.018\,\mathrm{LSB}$ & $\mathrm{Bias}=+0.138\,\mathrm{LSB}$ & 12.20 \\ \hline
+        Verilator \texttt{tb\_cordic\_compare} (\texttt{cordic\_baseline}) & 3\,217 & $1.898\times 10^{-4}$ / 3.110 & $\mathrm{RMS}=1.004\,\mathrm{LSB}$ & $\mathrm{Bias}=+0.135\,\mathrm{LSB}$ & 12.36 \\ \hline
+        Verilator \texttt{tb\_cordic\_pipeline} (P1--P10) & 2\,265 & $\le \mathrm{TOL}$ ($10.2\,\mathrm{LSB}$) & 0 lỗi identity / latency & 0 lỗi (100\% PASS) & $> 12$ \\
+        \hline
+    \end{tabular}%
+    }
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{fig10_ed_profile_pareto.png}
+    \caption{Phân bố sai số $\mathrm{ED}(\theta)$ trên $[-\pi, +\pi]$ của \texttt{cordic\_pipeline} (a) và đường biên đánh đổi Pareto WCE -- LUT thuần lõi OOC (b).}
+    \label{fig:sec10-ed-pareto}
+\end{figure}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Tổng hợp đánh đổi Độ chính xác -- PPA thuần lõi OOC trên \texttt{XC7A100T} (\texttt{cordic\_pipeline} vs. \texttt{cordic\_baseline}).}
+    \label{tab:sec10-pareto}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{|l|c|c|c|c|c|c|c|}
+        \hline
+        \textbf{Điểm thiết kế (OOC thuần lõi)} & \textbf{WCE (LSB / abs)} & \textbf{MED (LSB)} & \textbf{eff\_bits} & \textbf{LUT OOC} & \textbf{DSP48} & \textbf{Latency / CPR} & \textbf{$F_{\max}$ / Power} \\
+        \hline
+        \texttt{cordic\_pipeline} (\texttt{IT=8, G=2})$^\S$  & 128.08 / $7.82\times 10^{-3}$ & 40.42 & 7.00  & $\sim$561$^\S$ & 0 & 13 clk / 1 & Ngoại suy ($49N+169$) \\ \hline
+        \texttt{cordic\_pipeline} (\texttt{IT=12, G=2})$^\S$ & 9.19 / $5.61\times 10^{-4}$   & 2.60  & 10.80 & $\sim$757$^\S$ & 0 & 17 clk / 1 & Ngoại suy ($49N+169$) \\ \hline
+        \textbf{\texttt{cordic\_pipeline} (\texttt{IT=14, G=2})*} & \textbf{3.55} / $\mathbf{2.17\times 10^{-4}}$ & \textbf{0.79} & \textbf{12.17} & \textbf{855} & \textbf{0} & \textbf{19 clk / 1} & \textbf{202.80 MHz / 0.121 W} \\ \hline
+        \texttt{cordic\_pipeline} (\texttt{IT=16, G=2})$^\S$ & 3.08 / $1.88\times 10^{-4}$   & 0.48  & 12.38 & $\sim$953$^\S$ & 0 & 21 clk / 1 & Ngoại suy ($49N+169$) \\ \hline
+        \texttt{cordic\_baseline} (\texttt{IT=14, G=2})* & 3.55 / $2.17\times 10^{-4}$ & 0.79 & 12.17 & 257 & 0 & 19 clk / 20 & 125.63 MHz / 0.087 W \\
+        \hline
+    \end{tabular}%
+    }
+    \vspace{2pt}
+    {\footnotesize \textit{Ghi chú}: Dấu \textbf{*} là điểm đo thực tế Vivado OOC sau triển khai; dấu $^\S$ sử dụng mô hình tuyến tính phân cấp OOC ($49N + 169$ LUT).}
+\end{table}
+
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Khớp chính xác \textit{bit-accurate} trên mô phỏng RTL:} Kết quả đo từ \texttt{tb\_cordic\_compare} trên \texttt{cordic\_pipeline} ($\mathrm{WCE} = 3{,}477\,\mathrm{LSB}$, $\mathrm{RMS} = 1{,}018\,\mathrm{LSB}$, $12{,}20\text{ eff\_bits}$) khớp sát mô hình toán học ($3{,}548\,\mathrm{LSB}$, $1{,}019\,\mathrm{LSB}$, $12{,}17\text{ eff\_bits}$) trong sai số lấy mẫu $\pm 0{,}07\,\mathrm{LSB}$.
+    \item \textbf{Phân bố sai số đồng đều toàn dải:} Trên Hình~\ref{fig:sec10-ed-pareto}(a), $\mathrm{ED}(\theta)$ dao động đối xứng trên cả 4 góc phần tư, phần lớn mẫu dưới $1\,\mathrm{LSB}$ ($\mathrm{MED} = 0{,}79\,\mathrm{LSB}$) và không vượt trần $3{,}55\,\mathrm{LSB}$.
+    \item \textbf{Điểm khuỷu tối ưu Pareto (\texttt{IT=14, G=2}):} Hình~\ref{fig:sec10-ed-pareto}(b) và Bảng~\ref{tab:sec10-pareto} khẳng định cấu hình \texttt{IT=14, G=2} cân bằng tốt nhất trên chuẩn \texttt{Q2.14}: tăng lên $N=16$ chỉ thêm $+0{,}21$ bit nhưng tốn thêm $+98\text{ LUT}$ và $+2$ chu kỳ trễ.
+\end{itemize}

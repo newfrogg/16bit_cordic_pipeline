@@ -1,0 +1,90 @@
+% ==============================================================================
+% Chương 6: Thiết kế và Hiện thực Phần cứng (RTL Architecture & Implementation)
+% ==============================================================================
+
+Chương này trình bày chi tiết kiến trúc phần cứng ở mức thanh ghi (\textit{Register-Transfer Level -- RTL}) bằng ngôn ngữ SystemVerilog cho hai phiên bản lõi CORDIC thuần (\texttt{cordic\_baseline} và \texttt{cordic\_pipeline}), cùng các mô-đun dùng chung trong thư mục \texttt{cordic/rtl/}. Toàn bộ thiết kế được cấu trúc hóa nhằm tối ưu tài nguyên logic trên dòng FPGA Xilinx Artix-7 (\texttt{xc7a100tcsg324-1}) tại tần số mục tiêu $100\text{ MHz}$ (\texttt{cordic/xdc/cordic\_core\_ooc.xdc}).
+
+% ------------------------------------------------------------------------------
+\subsection{Phân cấp mô-đun và các khối chức năng dùng chung}
+\label{subsec:sec6-hierarchy}
+% ------------------------------------------------------------------------------
+
+Nhằm tránh trùng lặp mã nguồn và đảm bảo công bằng tuyệt đối khi so sánh giữa hai kiến trúc lặp tuần tự và ống dẫn, các thành phần số học nền tảng được tách riêng vào thư mục \texttt{cordic/rtl/common/}:
+
+\begin{itemize}[leftmargin=*, itemsep=2.5pt]
+    \item \textbf{\texttt{cordic\_pkg.sv} (Gói tham số và bảng hằng số):} Định nghĩa độ rộng định dạng mặc định ($\text{WIDTH}=18$, $\text{FRAC}=14$, $\text{GUARD}=2$, $\text{ITERATIONS}=14$), kiểu số có dấu mở rộng nội bộ $W_{\text{int}} = 18 + 2 = 20\text{ bit}$, hệ số bù độ lợi $K_{\text{CORDIC}} \approx 0{,}607252935$ ở dạng \texttt{Q2.16}, hằng số làm tròn \texttt{RND = 2} ($0{,}5\text{ LSB}$ của $\text{Q2.14}$), cùng mảng $14$ hằng số $\arctan(2^{-i})$ (\texttt{ATAN\_TABLE[0:13]}).
+    \item \textbf{\texttt{cordic\_norm\_sel.sv} và \texttt{cordic\_angle\_norm\_pipe.sv} (Chuẩn hóa góc và xác định góc phần tư):} Tiếp nhận góc đầu vào $19\text{-bit}$ có dấu \texttt{Q2.16} trên dải $[-\pi, +\pi]$ (hoặc góc lớn hơn khi mở rộng), đưa góc về dải hội tụ sơ cấp $[-\pi/4, +\pi/4]$ bằng phép gập góc đối xứng và trích xuất các bit điều khiển \texttt{quad[1:0]}, \texttt{sin\_sign}, \texttt{cos\_sign}. Khi tổng hợp \textit{Out-of-Context} (OOC), khối \texttt{u\_norm} chỉ tiêu tốn \textbf{36 LUT} và \textbf{19 FF}.
+    \item \textbf{\texttt{cordic\_rot\_stage.sv} (Tầng vi xoay CORDIC cơ bản):} Thực hiện một bước xoay số học thuần tổ hợp:
+    \begin{equation}
+        d_i = \text{sign}(z_i), \quad
+        x_{i+1} = x_i - d_i (y_i \ggg i), \quad
+        y_{i+1} = y_i + d_i (x_i \ggg i), \quad
+        z_{i+1} = z_i - d_i \cdot \alpha_i.
+    \end{equation}
+    Khối này được tái sử dụng lặp đi lặp lại trong \texttt{cordic\_baseline} và được nhân bản $14$ lần trong \texttt{cordic\_pipeline}.
+\end{itemize}
+
+% ------------------------------------------------------------------------------
+\subsection{Kiến trúc lõi lặp tuần tự (\texttt{cordic\_baseline})}
+\label{subsec:sec6-baseline}
+% ------------------------------------------------------------------------------
+
+Lõi \texttt{cordic\_baseline} (\texttt{cordic/rtl/baseline/cordic\_baseline.sv}) hướng tới mục tiêu tiết kiệm diện tích tối đa bằng cách chia sẻ thời gian (\textit{time-multiplexing}) duy nhất một khối tổ hợp \texttt{cordic\_rot\_stage} (\texttt{u\_stage}) cho toàn bộ $14$ vòng lặp. Kiến trúc Datapath và máy trạng thái điều khiển FSM được minh họa lần lượt trên Hình~\ref{fig:sec6-base-dp} và Hình~\ref{fig:sec6-base-fsm}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{fig6_baseline_datapath.png}
+    \caption{Kiến trúc Datapath và khối điều khiển của lõi lặp tuần tự \texttt{cordic\_baseline}.}
+    \label{fig:sec6-base-dp}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{fig6_baseline_fsm.png}
+    \caption{Máy trạng thái hữu hạn (FSM) 7 trạng thái điều khiển lõi \texttt{cordic\_baseline}.}
+    \label{fig:sec6-base-fsm}
+\end{figure}
+
+Chu trình hoạt động của \texttt{cordic\_baseline} diễn ra qua $7$ trạng thái:
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{\texttt{ST\_IDLE}:} Đặt \texttt{in\_ready = 1}, chờ tín hiệu \texttt{in\_valid = 1} để chốt góc \texttt{phi\_in[18:0]} và chuyển sang \texttt{ST\_N1}.
+    \item \textbf{\texttt{ST\_N1} $\rightarrow$ \texttt{ST\_N2} $\rightarrow$ \texttt{ST\_N3} (3 chu kỳ):} Khối \texttt{u\_norm} hoàn tất phép chuẩn hóa góc về $[-\pi/4, +\pi/4]$ và chốt các cờ dấu \texttt{quad\_q}, \texttt{sin\_sign\_q}, \texttt{cos\_sign\_q}, đồng thời nạp giá trị khởi tạo $x_0 = K_{\text{CORDIC}}, y_0 = 0, z_0 = z_{\text{norm}}$ và đặt \texttt{iter <= 0}.
+    \item \textbf{\texttt{ST\_RUN} (14 chu kỳ):} Ở mỗi chu kỳ, thanh ghi $(x_q, y_q, z_q)$ được đưa qua bộ dịch đa năng (\textit{barrel shifter}) $\ggg \texttt{iter}$ và khối \texttt{u\_stage} cộng với hằng số \texttt{ATAN\_TABLE[iter]}, rồi cập nhật ngược về thanh ghi. Khi bộ đếm đạt $\texttt{iter} = \texttt{LAST\_L} = 13$, FSM chuyển sang \texttt{ST\_RND}.
+    \item \textbf{\texttt{ST\_RND} $\rightarrow$ \texttt{ST\_DONE} (2 chu kỳ):} Thực hiện làm tròn $(x_q + \text{RND}) \ggg 2$ và $(y_q + \text{RND}) \ggg 2$ về chuẩn \texttt{Q2.14}, khôi phục dấu theo góc phần tư và giữ \texttt{out\_valid = 1} tại \texttt{ST\_DONE} cho đến khi bắt tay \texttt{out\_ready = 1}. Tổng độ trễ cố định là $\mathbf{19\text{ clk}}$ và nhịp nhận mẫu liên tiếp là $\mathbf{CPR = 20\text{ clk/mẫu}}$.
+\end{enumerate}
+
+Khi tổng hợp OOC trên Artix-7, \texttt{u\_stage} chiếm \textbf{208 LUT} (do phải tổng hợp bộ dịch thay đổi theo biến \texttt{iter}), \texttt{u\_norm} chiếm \textbf{36 LUT / 19 FF}, và phần FSM cùng các thanh ghi dữ liệu chiếm \textbf{13 LUT / 133 FF}, đưa tổng tài nguyên toàn lõi lên chỉ \textbf{257 LUT} và \textbf{152 FF}.
+
+% ------------------------------------------------------------------------------
+\subsection{Kiến trúc lõi ống dẫn 19 tầng (\texttt{cordic\_pipeline})}
+\label{subsec:sec6-pipeline}
+% ------------------------------------------------------------------------------
+
+Để loại bỏ nút thắt cổ chai về thông lượng của kiến trúc lặp, lõi \texttt{cordic\_pipeline} (\texttt{cordic/rtl/pipeline/cordic\_pipeline.sv} và \texttt{cordic\_core\_pipe.sv}) thực hiện \textbf{trải phẳng hoàn toàn} (\textit{full loop unrolling}) $14$ vòng lặp thành $14$ tầng phần cứng nối tiếp nhau, xen kẽ bởi các thanh ghi chốt DFF. Sơ đồ khối Datapath 19 tầng được trình bày trên Hình~\ref{fig:sec6-pipe-dp}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{fig6_pipeline_datapath.png}
+    \caption{Kiến trúc ống dẫn 19 tầng của lõi \texttt{cordic\_pipeline} đạt thông lượng $1\text{ kết quả/chu kỳ}$.}
+    \label{fig:sec6-pipe-dp}
+\end{figure}
+
+Độ trễ $19\text{ chu kỳ}$ của \texttt{cordic\_pipeline} được phân bổ tuyến tính dọc theo thanh ghi dịch hợp lệ \texttt{v\_q[18:0]}:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Stage 0 (1 clk):} Chốt góc ngõ vào \texttt{phi\_q[18:0]} (tín hiệu \texttt{in\_ready} luôn ở mức \texttt{1}, nhận mẫu mới mỗi chu kỳ).
+    \item \textbf{Stage A1--A2 (2 clk):} Khối \texttt{u\_norm} (\textbf{36 LUT / 19 FF}) chuẩn hóa góc đầu vào và tạo cặp cờ điều khiển góc phần tư.
+    \item \textbf{Stage B + 14 tầng xoay (\texttt{u\_core}, 15 clk):} \texttt{Stage B} nạp $(K_{\text{CORDIC}}, 0, z_0)$ vào đầu ống dẫn; tiếp theo là $14$ tầng \texttt{cordic\_rot\_stage} độc lập nối tầng qua DFF, song song với thanh ghi dịch 15 tầng bảo toàn thông tin dấu góc phần tư. Toàn khối \texttt{u\_core} tiêu tốn \textbf{818 LUT} và \textbf{769 FF}.
+    \item \textbf{Stage O (1 clk):} Làm tròn có dấu $(x_f + \text{RND}) \ggg 2$, $(y_f + \text{RND}) \ggg 2$, khôi phục dấu $\sin/\cos$ và xuất ra cùng \texttt{out\_valid = v\_q[18]}. Tổng tài nguyên OOC của lõi là \textbf{855 LUT} và \textbf{875 FF}.
+\end{itemize}
+
+% ------------------------------------------------------------------------------
+\subsection{Tối ưu hóa phần cứng trên nền tảng FPGA Artix-7}
+\label{subsec:sec6-opt}
+% ------------------------------------------------------------------------------
+
+Quá trình hiện thực RTL khai thác triệt để đặc trưng kiến trúc lát cắt (\textit{Slice}) của Artix-7:
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Không sử dụng DSP48E1 và BRAM:} Toàn bộ phép toán cộng/trừ $20\text{-bit}$ ánh xạ trực tiếp lên chuỗi \texttt{CARRY4} và \texttt{LUT6} tốc độ cao, hoàn toàn không tiêu tốn khối nhân DSP hay bộ nhớ BRAM.
+    \item \textbf{Loại bỏ bộ dịch đa năng trong phiên bản Pipeline:} Trong \texttt{cordic\_core\_pipe}, chỉ số tầng $i \in [0, 13]$ là hằng số tại thời điểm biên dịch, do đó phép dịch số học $x_i \ggg i$ biến thành thao tác đi dây cứng (\textit{hardwired bit-slicing}) có độ trễ bằng $0$. Kết quả tổng hợp cho thấy mỗi tầng xoay đầu chỉ tốn \textbf{49 LUT} (riêng tầng cuối $i=13$ rút gọn còn \textbf{33 LUT}) so với \textbf{208 LUT} của khối \texttt{u\_stage} có barrel shifter ở bản Baseline.
+    \item \textbf{Cân bằng đường găng ở mức 100\,MHz:} Nhờ độ sâu logic mỗi tầng chỉ gồm một tầng chọn dấu và một bộ cộng/trừ $20\text{-bit}$, thiết kế dễ dàng đạt độ dự trữ thời gian (\textit{WNS}) dương tại tần số $100\text{ MHz}$ ngay cả khi đóng gói cùng hệ thống UART/AXI4-Lite.
+\end{enumerate}

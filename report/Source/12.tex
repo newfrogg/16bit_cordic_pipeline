@@ -1,0 +1,13 @@
+% ==============================================================================
+% Chương 12: Kết luận (Conclusion)
+% ==============================================================================
+
+Đề tài đã hoàn thiện quy trình thiết kế, mô phỏng, tổng hợp và kiểm chứng phần cứng cho bộ đồng xử lý lượng giác \textbf{CORDIC Pipelined 16-bit} (\texttt{cordic\_top\_nexys7}) trên chip \textbf{Artix-7 XC7A100T-1CSG324C} của kit \textbf{Digilent Nexys A7-100T}. Các kết quả chính đạt được gồm:
+
+\begin{itemize}[leftmargin=*, itemsep=3pt]
+    \item \textbf{Kiến trúc Top FPGA Design gọn nhẹ và tối ưu:} Kết hợp lõi đường ống 14 tầng (\texttt{ITERATIONS=14, PIPE\_STEP=1, GUARD=2}, chuẩn \texttt{Q3.13} vào / \texttt{Q2.14} ra) với khối điều khiển giao tiếp \texttt{AXI UART Lite} theo giao thức khung 3B/4B. Toàn hệ thống chỉ tiêu thụ \textbf{995 LUT} ($1{,}57\%$), \textbf{1.074 FF} ($0{,}85\%$), \textbf{0 DSP48E1} và \textbf{0 BRAM}.
+    \item \textbf{Hiệu năng thời gian thực và công suất thấp:} Đường tới hạn được cắt ngắn cho phép đạt tần số cực đại $F_{\max} = \mathbf{208{,}99\text{ MHz}}$ ($\text{WNS} = +5{,}215\text{ ns}$ tại $100\text{ MHz}$). Với $\text{CPR} = 1$, lõi đạt thông lượng \textbf{100 MSPS} tại $100\text{ MHz}$ — nhanh gấp \textbf{$20\times$} so với kiến trúc Baseline Iterative FSM ($5{,}00\text{ MSPS}$) — trong khi tổng công suất toàn chip chỉ đạt \textbf{0,126 W} ($T_j = 25{,}6\,^\circ\text{C}$, lõi tiêu thụ $260\text{ pJ/mẫu}$).
+    \item \textbf{Độ chính xác cao và kiểm chứng phần cứng thành công:} Bổ sung $2$ bit bảo vệ giúp sai số trung bình đạt $\mathrm{MED} = 0{,}795\,\mathrm{LSB} < 1\,\mathrm{LSB}$, sai số cực đại $\mathrm{WCE} = 3{,}55\,\mathrm{LSB}$ ($12{,}17\text{ eff\_bits}$) trên toàn miền $51{.}471$ mã góc \texttt{Q3.13}. Dữ liệu đo thực tế qua cổng \texttt{COM10} (cả Mode 1 AUTO $2{.}048$ mẫu và Mode 2 MANUAL) khớp \textit{bit-exact} $100\%$ với mô hình toán học và mô phỏng Verilator.
+\end{itemize}
+
+\textbf{Hướng phát triển:} Trong các bước tiếp theo, hệ thống có thể nâng cấp kênh truyền từ UART $115{.}200\text{ bps}$ lên giao diện băng thông cao (AXI-Stream hoặc Ethernet/USB-FIFO) để khai thác trọn vẹn thông lượng $100\text{--}209\text{ MSPS}$ của lõi, đồng thời mở rộng chế độ Vectoring và Hyperbolic trên cùng khung đường ống.

@@ -1,0 +1,101 @@
+\subsection{Giới thiệu thuật toán CORDIC tính sin, cos (Rotation Mode)}
+Thuật toán CORDIC (Coordinate Rotation Digital Computer) là một giải thuật lặp hiệu quả được sử dụng rộng rãi trong các hệ thống xử lý tín hiệu số (DSP) và cấu trúc FPGA. Ưu điểm cốt lõi của giải thuật này là khả năng tính toán các hàm lượng giác, hyperbol, căn bậc hai, và chuyển đổi tọa độ mà chỉ sử dụng các phép toán cơ bản bao gồm: dịch bit (bit-shift) và phép cộng/trừ, hoàn toàn không cần tới bộ nhân phần cứng (Multiplier) vốn tiêu tốn rất nhiều tài nguyên diện tích của chip. \par
+
+\vspace{5mm}
+Trong bài toán này, bộ tính toán CORDIC 16-bit được cấu hình hoạt động ở Chế độ xoay (Rotation Mode) nhằm mục đích tính toán đồng thời hai giá trị lượng giác: \(\sin(\theta)\) và \(\cos(\theta)\) từ một góc nhập ngõ vào cho trước. \par
+
+\vspace{5mm}
+\begin{enumerate}
+    \item \textit{Nguyên lý toán học của quá trình lặp} \\
+    Ý tưởng cơ bản của chế độ Rotation là xoay một vectơ ban đầu \(V_0 = [X_0, Y_0]^T\) dọc theo một đường tròn đơn vị qua một loạt các góc lặp nhỏ cố định \(\alpha _{i}\) sao cho tổng các góc lặp này hội tụ về giá trị góc ngõ vào \(\theta \). Để đưa toán học về các phép dịch bit tiện lợi cho FPGA, ma trận xoay tại vòng lặp thứ \(i\) được biến đổi thành: \\
+    
+        \begin{center}
+            \(\left[\begin{matrix}X_{i+1}\\ Y_{i+1}\end{matrix}\right]=\cos (\alpha _{i})\left[\begin{matrix}1&-d_{i}\tan (\alpha _{i})\\ d_{i}\tan (\alpha _{i})&1\end{matrix}\right]\left[\begin{matrix}X_{i}\\ Y_{i}\end{matrix}\right]\)\\
+        \end{center}
+                    
+    Bằng cách chọn các góc lặp cụ thể sao cho \(\tan(\alpha_i) = 2^{-i}\), phép nhân với \(\tan(\alpha_i)\) sẽ được thực hiện cực kỳ đơn giản trên phần cứng bằng phép dịch bit phải \(i\) vị trí (right-shift). Khi đó, biến điều hướng \(d_i \in \{-1, 1\}\) dùng để quyết định chiều xoay (cùng chiều hoặc ngược chiều kim đồng hồ) sẽ phụ thuộc trực tiếp vào bit dấu của thanh ghi tích lũy góc \(Z_{i}\):
+    
+        \begin{center}
+            \(d_{i}=\begin{cases}+1,&\text{nếu }Z_{i}\ge 0\\ -1,&\text{nếu }Z_{i}<0\end{cases}\)
+        \end{center}
+
+    Hệ phương trình lặp của mạch CORDIC Rotation tại mỗi vòng thứ \(i\) được rút gọn thành:
+
+        \begin{center}
+            \(X_{i+1} = X_i - d_i \cdot Y_i \cdot 2^{-i}\) \\
+            \(Y_{i+1} = Y_i + d_i \cdot X_i \cdot 2^{-i}\) \\
+            \(Z_{i+1} = Z_i - d_i \cdot \alpha_i\) (với \(\alpha_i = \arctan(2^{-i})\)) \\
+        \end{center}
+
+    \item \textit{Hệ số mở rộng biên độ (Scaling Factor)} \\
+    Do tại mỗi bước lặp, phép quay giả thực chất làm phóng đại độ dài vectơ thêm nhân tử \(\sqrt{1 + 2^{-2i}}\), sau \(N\) vòng lặp biên độ ngõ ra bị nhân với hệ số tăng trưởng:
+        \begin{center}
+            \(A_N = \prod_{i=0}^{N-1} \sqrt{1 + 2^{-2i}} \approx 1{,}646760 \quad (\text{với } N = 14)\)
+        \end{center}
+    Để triệt tiêu \(A_N\) mà không cần bộ nhân phần cứng ở ngõ ra, hệ thống nạp sẵn hệ số nghịch đảo \(K_N = 1/A_N \approx 0{,}607253\) trực tiếp vào giá trị khởi tạo ban đầu của vectơ gốc. Khi đó sau \(N\) vòng lặp với góc dư \(Z_N \rightarrow 0\):
+        \begin{center}
+            \(X_N \rightarrow \cos(\theta), \qquad Y_N \rightarrow \sin(\theta), \qquad Z_N \rightarrow 0.\)
+        \end{center}
+
+    \item \textit{Miền hội tụ góc, Chuẩn hóa modulo \(2\pi\), Tiền xoay góc phần tư và Làm tròn} \\
+    Chuỗi góc sơ cấp \(\alpha_i = \arctan(2^{-i})\) chỉ đảm bảo hội tụ khi góc dư ban đầu thỏa mãn:
+        \begin{center}
+            \(|Z_0| \le \theta_{\max} = \sum_{i=0}^{N-1} \arctan(2^{-i}) \approx 1{,}7433\text{ rad} \approx 99{,}88^\circ.\)
+        \end{center}
+    Để mở rộng miền hoạt động ra toàn bộ đường tròn \([-\pi, +\pi]\) và dải đầu vào \([-2^{\text{PHI\_INT}}, +2^{\text{PHI\_INT}})\text{ rad}\) (mặc định \([-4, +4)\text{ rad}\)), thiết kế thực hiện liên tiếp hai phép biến đổi chuẩn xác không tốn bộ nhân:
+    \begin{itemize}
+        \item \textit{Chuẩn hóa modulo \(2\pi\):} Góc đầu vào \(\phi\) được so sánh song song với các ngưỡng \(\pm(2j-1)\pi\) để cộng/trừ bội số \(\pm 2j\pi\), đưa về góc rút gọn \(t \in [-\pi, +\pi]\).
+        \item \textit{Tiền xoay góc phần tư (\(\pm\pi/2\)) kết hợp nạp sẵn \(K_N\):} Dựa vào vùng giá trị của \(t\), vectơ khởi tạo được xoay trực tiếp góc \(\pm\pi/2\) bằng cách tráo trục và đổi dấu:
+        \begin{center}
+            \((X_0, Y_0, Z_0) = \begin{cases}
+                (0,\; +K_N,\; t - \pi/2), & \text{nếu } t > +\pi/2, \\
+                (0,\; -K_N,\; t + \pi/2), & \text{nếu } t < -\pi/2, \\
+                (+K_N,\; 0,\; t), & \text{nếu } |t| \le \pi/2.
+            \end{cases}\)
+        \end{center}
+        Nhờ phép tiền xoay này, mọi trường hợp đều thỏa \(|Z_0| \le \pi/2 < \theta_{\max}\), đồng thời nghiệm \((X_N, Y_N)\) hội tụ trực tiếp về \((\cos\phi, \sin\phi)\) trên cả bốn góc phần tư mà không cần tầng đảo dấu ở đầu ra.
+    \end{itemize}
+    Cuối cùng, để tránh sai số cắt cụt một chiều qua \(N\) bước dịch phải số học, các thanh ghi tọa độ \(X, Y\) được mở rộng thêm \texttt{GUARD} bit LSB ở phần thấp và thực hiện làm tròn nửa LSB (\(\text{round-to-nearest}\): cộng \(2^{\text{GUARD}-1}\) rồi dịch phải \texttt{GUARD} bit) trước khi chốt ra chuẩn \texttt{Q2.14}.
+\end{enumerate}
+
+\subsection{Ứng dụng tính toán hàm lượng giác và tạo sóng số}
+Bộ tính toán CORDIC ở chế độ xoay (Rotation Mode) đóng vai trò là một khối IP chuyên dụng (Dedicated IP Core) giải quyết bài toán tính toán đồng thời giá trị lượng giác và thực hiện phép quay vectơ tọa độ trên mặt phẳng phức. Trong thực tế kỹ thuật viễn thông, xử lý tín hiệu số (DSP) và điều khiển tự động, phép toán lặp dịch-cộng này là nền tảng cấu thành của nhiều ứng dụng lõi bao gồm:
+
+\vspace{5mm}
+\begin{enumerate}
+    \item \textit{Bộ dao động điều khiển số (NCO) và Tổng hợp tần số trực tiếp (DDS)} \\
+        Trong mạch vô tuyến số (Digital RF), việc tạo ra các sóng sin/cos có tần số độ chính xác cao và khả năng thay đổi linh hoạt là cực kỳ quan trọng.
+        \begin{itemize}
+            \item Khối tích lũy pha (Phase Accumulator) liên tục cộng dồn từ từ để tạo ra góc pha \(\theta \) tăng tuyến tính theo thời gian.
+            \item Thay vì sử dụng một bảng tra cứu bộ nhớ khổng lồ (Look-Up Table / ROM) để lưu dữ liệu sóng gây tiêu tốn tài nguyên Block RAM của FPGA, góc \(\theta \) này được đưa thẳng vào ngõ vào \(Z_{0}\) của khối CORDIC Rotation.
+            \item Mạch CORDIC sẽ tính toán trực tiếp và xuất ra chuỗi mẫu số của hai tín hiệu sóng sin và cos ở thời gian thực với độ tinh khiết phổ rất cao (SFDR lớn), phục vụ làm sóng mang nội (Local Oscillator) cho các bộ hạ tần/nâng tần số.
+        \end{itemize}
+        
+    \item \textit{Bộ điều chế tín hiệu trực giao trong phát thông tin số (IQ Modulation)} \\
+        Tại tầng phát của các hệ thống truyền thông hiện đại (như Wi-Fi, 4G/5G), dữ liệu số sau khi mã hóa sẽ được chia thành hai thành phần trực giao là nhánh đồng pha \(I\) (In-phase) và nhánh vuông pha \(Q\) (Quadrature).
+
+        \begin{itemize}
+            \item Bằng cách nạp trực tiếp giá trị \(X_0 = I\), \(Y_0 = Q\), và góc pha điều chế \(Z_0 = \theta\) vào khối CORDIC Rotation, mạch thực hiện trực tiếp phép quay ma trận để trộn tín hiệu:
+
+            \begin{center}
+                \(X_{n}=K(I\cos \theta -Q\sin \theta )\) \\
+                \(Y_{n}=K(I\sin \theta +Q\cos \theta )\) \\
+            \end{center}
+
+            \item Quá trình này cho phép FPGA thực hiện điều chế trực tiếp các sơ đồ chòm sao phức tạp như QPSK, QAM ra dạng sóng mang mà không cần sử dụng bất kỳ bộ nhân phần cứng DSP rời rạc nào, tối ưu hóa đáng kể băng thông dòng dữ liệu.
+        \end{itemize}        
+
+    \item \textit{Biến đổi Park ngược trong Điều khiển vectơ động cơ (FOC - Field Oriented Control)} \\
+        Trong các hệ thống truyền động điện thông minh điều khiển động cơ xoay chiều ba pha (PMSM, BLDC) hiệu suất cao, thuật toán FOC yêu cầu chuyển đổi các đại điện dòng điện điều khiển từ hệ tọa độ quay \(d-q\) (gắn với rotor) ngược về hệ tọa độ đứng yên \(\alpha-\beta\) của stator (Biến đổi Park ngược).
+
+        \begin{itemize}
+            \item Phép biến đổi này yêu cầu tính toán liên tục hệ phương trình lượng giác phụ thuộc vào góc vị trí thực tế của rotor \(\theta \):
+
+            \begin{center}
+                \(I_{\alpha }=I_{d}\cos \theta -I_{q}\sin \theta \) \\
+                \(I_{\beta }=I_{d}\sin \theta +I_{q}\cos \theta \) \\
+            \end{center}
+
+            \item Khối CORDIC cấu hình ở chế độ Rotation nhận trực tiếp cặp dòng điện \(I_d, I_q\) tại ngõ vào \(X_0, Y_0\) cùng góc rotor \(\theta \) tại \(Z_{0}\) để giải quyết bài toán biến đổi dòng điện này trong vòng vài chu kỳ xung nhịp, giúp vòng quét điều khiển đáp ứng thời gian thực cực nhanh.            
+        \end{itemize}        
+\end{enumerate}
