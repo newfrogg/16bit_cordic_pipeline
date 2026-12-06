@@ -2,7 +2,11 @@
 
 - **Môn học:** Thiết kế hệ thống số trên FPGA (`EE5427`) — Lớp `CH01`, Nhóm `26` | **GVHD:** TS. Nguyễn Lý Thiên Trường
 - **Đề bài:** Thiết kế CORDIC 16-bit tính $\sin(\theta)$, $\cos(\theta)$; khảo sát số vòng lặp (`iteration`), độ sâu đường ống (`pipeline depth`), sai số và PPA trên kit Digilent Nexys A7-100T (`xc7a100tcsg324-1`).
-- **Thành viên:** Nguyễn Ngọc Trí (`2670185`), Đỗ Thành Minh (`2670170`), Nguyễn Lê Gia Hinh (`2570781`), Ngô Trần Anh Quân (`2670177`).
+- **Thành viên:**
+  - Nguyễn Ngọc Trí `2670185`
+  - Đỗ Thành Minh `2670170`
+  - Nguyễn Lê Gia Hinh `2570781`
+  - Ngô Trần Anh Quân `2670177`
 
 ## Tổng quan kiến trúc & Kết quả
 
@@ -18,7 +22,7 @@
 | `cordic_pipeline` *(OOC)* | 855 | 875 | 0 / 0 | 202,8 | `CPR = 1 clk` |
 | `cordic_top_nexys7` *(Post-Impl)* | 995 | 1.074 | 0 / 0 | 208,99 | `0,126 W`, `WCE = 3,55 LSB`, `MED < 1 LSB` |
 
-## Chạy nhanh
+## Chạy mô phỏng
 
 ```bash
 make sim_all                         # Mô phỏng Verilator 2 lõi thuần & đối chứng sai số
