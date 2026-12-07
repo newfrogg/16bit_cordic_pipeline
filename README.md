@@ -1,6 +1,8 @@
 # CORDIC Fixed-Point 16-bit trên FPGA Nexys A7-100T
 
-- **Môn học:** Thiết kế hệ thống số trên FPGA (`EE5427`) — Lớp `CH01`, Nhóm `26` | **GVHD:** TS. Nguyễn Lý Thiên Trường
+- **Môn học:** Thiết kế hệ thống số trên FPGA (`EE5427`)
+- **GVHD:** TS. Nguyễn Lý Thiên Trường
+- Lớp `CH01`, Nhóm `26`
 - **Đề bài:** Thiết kế CORDIC 16-bit tính $\sin(\theta)$, $\cos(\theta)$; khảo sát số vòng lặp (`iteration`), độ sâu đường ống (`pipeline depth`), sai số và PPA trên kit Digilent Nexys A7-100T (`xc7a100tcsg324-1`).
 - **Thành viên:**
   - Nguyễn Ngọc Trí `2670185`
