@@ -3,113 +3,81 @@
 % Phạm vi: Chỉ so sánh 1-đối-1 thuần lõi OOC (baseline vs pipeline), KHÔNG gồm Top Wrapper
 % ==============================================================================
 
-\noindent\textbf{Phạm vi đánh giá:} Chương này tổng hợp và đối chiếu hiệu năng, tài nguyên và công suất theo mô hình ba chiều \textbf{PPA (\textit{Power -- Performance -- Area})} thuần túy giữa hai kiến trúc lõi trên cùng chuẩn số học 16-bit ($W=16$, $F=14$, $\text{AF}=13$, $\text{PI}=2$, $\text{IT}=14$, $G=2$): lõi cơ sở lặp tuần tự \textbf{Baseline Iterative FSM} (\texttt{cordic\_baseline}) và lõi tối ưu đường ống \textbf{Optimized Pipelined} (\texttt{cordic\_pipeline}, $\text{PIPE\_STEP}=1$). Toàn bộ số liệu sau triển khai (\textit{Post-Implementation}) trên \texttt{Artix-7 XC7A100T-1CSG324C} được đo độc lập ở chế độ \textbf{Out-of-Context} (\texttt{-mode out\_of\_context}, ràng buộc xung nhịp $100\text{ MHz}$ trong \texttt{cordic\_core\_ooc.xdc}, $0\text{ IOB}$), \textbf{không bao gồm khối Top FPGA Wrapper} (IP UART và chân cắm I/O) nhằm tách biệt hoàn toàn hiệu quả của kiến trúc lõi. Kết quả triển khai đầy đủ hệ thống \texttt{Top FPGA Wrapper} được trình bày riêng ở Mục~\ref{sec:top-impl}.
+\noindent\textbf{Phạm vi đánh giá:} Chương này đối chiếu hiệu năng, tài nguyên và công suất theo mô hình \textbf{PPA (\textit{Power -- Performance -- Area})} thuần túy giữa hai kiến trúc lõi trên cùng chuẩn số học 16-bit ($W=16$, $F=14$, $\text{AF}=13$, $\text{PI}=2$, $\text{IT}=14$, $G=2$): lõi cơ sở lặp tuần tự \textbf{Baseline Iterative FSM} (\texttt{cordic\_baseline}) và lõi tối ưu đường ống \textbf{Optimized Pipelined} (\texttt{cordic\_pipeline}, $\text{PIPE\_STEP}=1$). Toàn bộ số liệu sau triển khai (\textit{Post-Implementation}) trên \texttt{Artix-7 XC7A100T-1CSG324C} được đo ở chế độ \textbf{Out-of-Context} (\texttt{-mode out\_of\_context}, ràng buộc $100\text{ MHz}$ trong \texttt{cordic\_core\_ooc.xdc}, $0\text{ IOB}$), \textbf{không bao gồm Top FPGA Wrapper}. Kết quả triển khai đầy đủ hệ thống \texttt{Top FPGA Wrapper} được trình bày riêng ở Mục~\ref{sec:top-impl}.
 
 % ------------------------------------------------------------------------------
 \subsection{So sánh PPA thuần lõi OOC: \texttt{cordic\_baseline} và \texttt{cordic\_pipeline}}
 \label{sec:sec9-ppa-summary}
 % ------------------------------------------------------------------------------
 
-Bảng~\ref{tab:sec9-fsm-vs-pipe} và Hình~\ref{fig:sec9-baseline-opt} tổng hợp đầy đủ các chỉ tiêu tài nguyên, đóng thời gian tĩnh (STA), thông lượng, độ trễ, công suất và năng lượng động trên mỗi mẫu phép tính giữa \texttt{cordic\_baseline} và \texttt{cordic\_pipeline} sau bước \textit{Route Design} trên Vivado 2023.2.
+Bảng~\ref{tab:sec9-fsm-vs-pipe} và biểu đồ Hình~\ref{fig:sec9-baseline-opt} tổng hợp 10 chỉ tiêu PPA trọng tâm nhất giữa \texttt{cordic\_baseline} và \texttt{cordic\_pipeline} sau bước \textit{Route Design} trên Vivado 2023.2.
 
 \begin{table}[htbp]
 \centering
-\caption{Đối chiếu PPA sau triển khai OOC ($100\text{ MHz}$, $0\text{ IOB}$) trên \texttt{XC7A100T}: \texttt{cordic\_baseline} vs. \texttt{cordic\_pipeline}.}
+\caption{Đối chiếu PPA trọng tâm sau triển khai OOC ($100\text{ MHz}$, $0\text{ IOB}$) trên \texttt{XC7A100T}: \texttt{cordic\_baseline} vs. \texttt{cordic\_pipeline}.}
 \label{tab:sec9-fsm-vs-pipe}
-\footnotesize
+\small
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\tabularxcolumn}[1]{m{#1}}
-\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{4.3cm}|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}m{3.1cm}|}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{4.5cm}|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}m{3.2cm}|}
 \hline
-\textbf{Thông số PPA (OOC thuần lõi)} & \tcell{\textbf{Baseline Iterative FSM}\\(\texttt{cordic\_baseline})} & \tcell{\textbf{Optimized Pipelined}\\(\texttt{cordic\_pipeline}, \texttt{PS=1})} & \tcell{\textbf{Chênh lệch}\\(\texttt{pipeline} vs. \texttt{baseline})} \\
+\textbf{Thông số PPA (OOC thuần lõi)} & \tcell{\textbf{Baseline Iterative}\\(\texttt{cordic\_baseline})} & \tcell{\textbf{Optimized Pipelined}\\(\texttt{cordic\_pipeline}, \texttt{PS=1})} & \tcell{\textbf{Chênh lệch}\\(\texttt{pipeline} vs. \texttt{baseline})} \\
 \hline
-Kiến trúc & 1 tầng quay lặp + Barrel Shifter & 14 tầng trải phẳng + dịch cứng & Song song hóa 14 tầng \\ \hline
 \textbf{Slice LUTs} (63.400) & 257 (0,41\%) & \textbf{855 (1,35\%)} & $+598\text{ LUT}$ ($\mathbf{3{,}33\times}$) \\ \hline
 \textbf{Slice Registers / FF} (126.800) & 152 (0,12\%) & \textbf{875 (0,69\%)} & $+723\text{ FF}$ ($\mathbf{5{,}76\times}$) \\ \hline
-\textbf{Slices / CARRY4} & 98 / 49 & \textbf{259 / 237} & $+161\text{ Slice}$ / $+188\text{ CARRY4}$ \\ \hline
-\textbf{BRAM / DSP48E1 / IOB} & 0 / 0 / 0 & \textbf{0 / 0 / 0} & Thuần logic, 0 IOB (OOC) \\ \hline
-\textbf{Setup Slack (WNS @ 100 MHz)} & $+2{,}040\text{ ns}$ (0/283 lỗi) & $\mathbf{+5{,}069\text{ ns}}$ (0/861 lỗi) & \textbf{MET} ($+3{,}029\text{ ns}$ biên) \\ \hline
-\textbf{Hold / Pulse (WHS / WPWS)} & $+0{,}170\text{ ns}$ / $+4{,}500\text{ ns}$ & $+0{,}159\text{ ns}$ / $+4{,}500\text{ ns}$ & \textbf{MET} (0 vi phạm) \\ \hline
-\textbf{Tần số cực đại $F_{\max}$ ($T_{\min}$)} & 125,628 MHz (7,960 ns) & \textbf{202,799 MHz} (4,931 ns) & $\mathbf{+61{,}43\%}$ ($+77{,}17\text{ MHz}$) \\ \hline
-\textbf{Latency (chu kỳ / @ $100\text{ MHz}$)} & 19 clk (190,0 ns) & 19 clk (190,0 ns) & Bằng nhau về số chu kỳ \\ \hline
-\textbf{Latency thực (tại $F_{\max}$)} & 151,24 ns & \textbf{93,69 ns} & $\mathbf{-38{,}05\%}$ \\ \hline
-\textbf{Chu kỳ/kết quả (CPR)} & $N + 6 = 20$ chu kỳ/mẫu & \textbf{1 chu kỳ/mẫu} & $\mathbf{-95{,}00\%}$ \\ \hline
-\textbf{Throughput (@ $100\text{ MHz}$)} & 5,00 MSPS & \textbf{100,00 MSPS} & \textbf{Nhanh gấp $20{,}0\times$} \\ \hline
-\textbf{Throughput (tại $F_{\max}$)} & 6,28 MSPS & \textbf{202,80 MSPS} & \textbf{Nhanh gấp $32{,}28\times$} \\ \hline
-\textbf{Tổng công suất (@ $100\text{ MHz}$)} & 0,087 W ($T_j = 25{,}4\,^\circ\text{C}$) & \textbf{0,121 W} ($T_j = 25{,}6\,^\circ\text{C}$) & $+0{,}034\text{ W}$ ($+39{,}1\%$) \\ \hline
-\quad -- Static / Dynamic Power & 0,084 W / 0,003 W & 0,084 W / 0,037 W & Static bằng nhau (0,084 W) \\ \hline
-\textbf{Năng lượng động / mẫu$^*$} & 600,00 pJ/mẫu & \textbf{370,00 pJ/mẫu} & \textbf{Tiết kiệm $-38{,}33\%$} \\ \hline
+\textbf{BRAM / DSP48E1 / IOB} & 0 / 0 / 0 & \textbf{0 / 0 / 0} & Thuần logic, 0 IOB \\ \hline
+\textbf{Setup Slack (WNS @ 100 MHz)} & $+2{,}040\text{ ns}$ & $\mathbf{+5{,}069\text{ ns}}$ & \textbf{MET} ($+3{,}029\text{ ns}$ biên) \\ \hline
+\textbf{Tần số cực đại $F_{\max}$ ($T_{\min}$)} & 125,63 MHz (7,960 ns) & \textbf{202,80 MHz} (4,931 ns) & $\mathbf{+61{,}43\%}$ ($+77{,}17\text{ MHz}$) \\ \hline
+\textbf{Latency (chu kỳ / tại $F_{\max}$)} & 19 clk / 151,24 ns & \textbf{19 clk / 93,69 ns} & $\mathbf{-38{,}05\%}$ thời gian thực \\ \hline
+\textbf{Chu kỳ/kết quả (CPR)} & 20 chu kỳ/mẫu & \textbf{1 chu kỳ/mẫu} & $\mathbf{-95{,}00\%}$ \\ \hline
+\textbf{Throughput (@100 MHz / @$F_{\max}$)} & 5,00 / 6,28 MSPS & \textbf{100,00 / 202,80 MSPS} & \textbf{Nhanh gấp $20{,}0\times$ / $32{,}3\times$} \\ \hline
+\textbf{Công suất (Total / Dynamic)} & 87 mW / 3 mW & \textbf{121 mW / 37 mW} & Static bằng nhau ($84\text{ mW}$) \\ \hline
+\textbf{Năng lượng động / mẫu$^*$} & 600,00 pJ/mẫu & \textbf{370,00 pJ/mẫu} & \textbf{Tiết kiệm $-38{,}33\%$} \\
+\hline
 \end{tabularx}
 \par\vspace{1.2mm}\noindent
-{\raggedright\scriptsize $^*$Ghi chú: Năng lượng động chuẩn hóa trên mỗi kết quả hợp lệ ở $100\text{ MHz}$ tính theo $E_{\text{dyn}} = P_{\text{dyn}} \cdot T_{\text{clk}} \cdot \text{CPR} = P_{\text{dyn}} / \text{Throughput}_{100\text{MHz}}$ (\texttt{cordic\_baseline}: $0{,}003\text{ W} / 5\text{ MSPS} = 600\text{ pJ}$; \texttt{cordic\_pipeline}: $0{,}037\text{ W} / 100\text{ MSPS} = 370\text{ pJ}$).\par}
+{\raggedright\scriptsize $^*$Năng lượng động trên mỗi kết quả ở $100\text{ MHz}$ tính theo $E_{\text{dyn}} = P_{\text{dyn}} / \text{Throughput}_{100\text{MHz}}$ (\texttt{baseline}: $3\text{ mW} / 5\text{ MSPS} = 600\text{ pJ}$; \texttt{pipeline}: $37\text{ mW} / 100\text{ MSPS} = 370\text{ pJ}$).\par}
 \end{table}
 
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=\textwidth]{fig9_baseline_vs_optimized.png}
-    \caption{So sánh PPA thuần lõi OOC sau triển khai trên \texttt{XC7A100T} giữa \texttt{cordic\_baseline} và \texttt{cordic\_pipeline} (không gồm Top Wrapper).}
+    \caption{So sánh PPA thuần lõi OOC trên \texttt{XC7A100T} giữa \texttt{cordic\_baseline} và \texttt{cordic\_pipeline}: (a) tài nguyên, (b) $F_{\max}$ và thông lượng, (c) công suất và năng lượng động/mẫu.}
     \label{fig:sec9-baseline-opt}
 \end{figure}
 
-Từ báo cáo phân cấp tài nguyên OOC của Vivado, phân bố phần tử của hai lõi cho thấy rõ nguồn gốc chênh lệch:
+Phân tích phân cấp tài nguyên OOC lý giải trực tiếp nguồn gốc chênh lệch hiệu năng:
 \begin{itemize}[leftmargin=*, itemsep=2pt]
-    \item \textbf{Phân cấp \texttt{cordic\_baseline} (257 LUT, 152 FF):} Khối xoay tái sử dụng \texttt{u\_stage} (\texttt{cordic\_rot\_stage}) tiêu tốn $208\text{ LUT}$ (do phải tổng hợp mạng dịch biến thiên \textit{Barrel Shifter} theo \texttt{l\_cnt}), khối chuẩn hóa góc \texttt{u\_norm} tốn $36\text{ LUT} / 19\text{ FF}$, và phần FSM điều khiển cùng thanh ghi \texttt{x\_q/y\_q/z\_q/phi\_q} ở cấp đỉnh chiếm $13\text{ LUT} / 133\text{ FF}$. Đường tới hạn nằm ngay tại \texttt{l\_cnt\_reg[1]} $\rightarrow$ \texttt{z\_q\_reg[6]} ($9$ cấp logic, $7{,}607\text{ ns}$).
-    \item \textbf{Phân cấp \texttt{cordic\_pipeline} (855 LUT, 875 FF):} Khối đường ống \texttt{u\_core} chiếm $818\text{ LUT} / 769\text{ FF}$ (gồm $13$ tầng đầu mỗi tầng $49\text{ LUT}$, tầng cuối \texttt{g\_it[13]} gọn hơn với $33\text{ LUT}$ do bỏ cập nhật góc dư $z$, và $148\text{ LUT}$ cho phần tiền xoay tứ phân), \texttt{u\_norm} giữ nguyên $36\text{ LUT} / 19\text{ FF}$, và thanh ghi dịch \texttt{v\_q} cùng tầng làm tròn \texttt{Stage O} chiếm $1\text{ LUT} / 87\text{ FF}$. Nhờ loại bỏ Barrel Shifter và chia nhỏ mỗi bước xoay vào 1 tầng thanh ghi, $F_{\max}$ tăng vọt $+61{,}43\%$ lên \textbf{202,799 MHz}.
+    \item \textbf{\texttt{cordic\_baseline} (257 LUT, 152 FF):} Khối xoay dùng chung \texttt{u\_stage} tốn $208\text{ LUT}$ do phải tổng hợp mạng dịch biến thiên (\textit{Barrel Shifter}), tạo đường tới hạn $7{,}607\text{ ns}$ ($9$ cấp logic) qua \texttt{l\_cnt} $\rightarrow$ \texttt{z\_q} và giới hạn $F_{\max}$ ở $125{,}63\text{ MHz}$.
+    \item \textbf{\texttt{cordic\_pipeline} (855 LUT, 875 FF):} Khối \texttt{u\_core} gồm $13$ tầng xoay đầu ($49\text{ LUT/tầng}$), tầng cuối $33\text{ LUT}$ và tiền xoay $148\text{ LUT}$ (tổng $818\text{ LUT}$), cùng \texttt{u\_norm} ($36\text{ LUT}$). Nhờ thay Barrel Shifter bằng nối dây dịch bit cứng và chèn DFF ở từng bước, $F_{\max}$ tăng \textbf{$+61{,}43\%$} lên \textbf{202,80 MHz}.
 \end{itemize}
 
 % ------------------------------------------------------------------------------
-\subsection{Khảo sát không gian thiết kế theo độ sâu Pipeline và số vòng lặp}
+\subsection{Khảo sát không gian thiết kế theo \texttt{ITERATIONS} và \texttt{PIPE\_STEP}}
 \label{sec:sec9-dse-sweep}
 % ------------------------------------------------------------------------------
 
-Độ trễ và nhịp xuất mẫu của hai kiến trúc lõi được mô hình hóa theo số vòng lặp $N$ (\texttt{ITERATIONS}) và bước ghép tầng tổ hợp \texttt{PIPE\_STEP} ($\text{STAGES} = \lceil N / \text{PIPE\_STEP} \rceil$) như sau:
+Với số vòng lặp $N = \texttt{ITERATIONS}$ và số bước tổ hợp mỗi tầng $\text{PIPE\_STEP}$ ($\text{STAGES} = \lceil N / \text{PIPE\_STEP} \rceil$), độ trễ và tài nguyên LUT lõi OOC tuân theo quy luật:
 \begin{equation}
-    L_{\text{pipe}} = \text{STAGES} + 5, \quad \text{CPR}_{\text{pipe}} = 1 \qquad\big|\qquad
-    L_{\text{fsm}} = N + 5, \quad \text{CPR}_{\text{fsm}} = N + 6.
-    \label{eq:sec9-latency-model}
-\end{equation}
-Từ số đo phân cấp OOC của \texttt{cordic\_pipeline} ($855\text{ LUT}$ tại $N=14$: $49\text{ LUT/tầng}$ cho $N-1$ tầng đầu, $33\text{ LUT}$ ở tầng cuối và $185\text{ LUT}$ cố định cho tiền xoay \texttt{148 LUT} + chuẩn hóa \texttt{36 LUT} + \texttt{1 LUT} đỉnh), quy mô tài nguyên thuần lõi OOC tuân theo hàm tuyến tính:
-\begin{equation}
-    \text{LUT}_{\text{core,OOC}}(N) = 49 \cdot (N - 1) + 33 + 185 = 49N + 169.
+    L_{\text{pipe}} = \text{STAGES} + 5 \;\;(\text{CPR}=1), \qquad
+    L_{\text{fsm}} = N + 5 \;\;(\text{CPR}=N+6), \qquad
+    \text{LUT}_{\text{core,OOC}}(N) = 49N + 169.
     \label{eq:sec9-lut-model}
 \end{equation}
 
-Bảng~\ref{tab:sec9-dse-pipestep}, Bảng~\ref{tab:sec9-dse-iter} và Hình~\ref{fig:sec9-dse-sweep} trình bày kết quả khảo sát không gian thiết kế thuần lõi theo hai tham số này.
+Bảng~\ref{tab:sec9-dse-iter} tổng hợp không gian đánh đổi theo số vòng lặp $N$ tại cấu hình chọn $\text{PIPE\_STEP} = 1$, $\text{GUARD} = 2$.
 
 \begin{table}[htbp]
 \centering
-\caption{Khảo sát không gian thiết kế thuần lõi \texttt{cordic\_pipeline} theo độ sâu \texttt{PIPE\_STEP} ($\text{ITERATIONS} = 14$, $\text{GUARD} = 2$).}
-\label{tab:sec9-dse-pipestep}
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\tabularxcolumn}[1]{m{#1}}
-\begin{tabularx}{\textwidth}{|c|c|c|c|c|>{\raggedright\arraybackslash}X|}
-\hline
-\textbf{\texttt{PIPE\_STEP}} & \tcell{\textbf{Số tầng}\\\textbf{(STAGES)}} & \tcell{\textbf{Độ trễ}\\\textbf{(chu kỳ)}} & \textbf{CPR} & \tcell{\textbf{Throughput}\\\textbf{@100 MHz}} & \multicolumn{1}{c|}{\textbf{Đặc tính đường tới hạn / Kết quả đo OOC}} \\
-\hline
-\textbf{1 (Chọn)} & \textbf{14} & \textbf{19} & \textbf{1} & \textbf{100,0 MSPS} & \textbf{Đo thực tế OOC:} 855 LUT, 875 FF, $F_{\max} = \mathbf{202{,}80\text{ MHz}}$, $0{,}121\text{ W}$ (1 bước xoay/tầng). \\ \hline
-2 & 7 & 12 & 1 & 100,0 MSPS & Ghép 2 vòng/tầng, giảm $\approx 50\%$ FF xoay nhưng tăng gấp đôi chiều sâu tổ hợp. \\ \hline
-3 & 5 & 10 & 1 & 100,0 MSPS & Giảm độ trễ chu kỳ $-47{,}4\%$, $F_{\max}$ giảm tương ứng độ sâu tổ hợp. \\ \hline
-4 & 4 & 9 & 1 & 100,0 MSPS & 3 tầng ghép 4 vòng + 1 tầng 2 vòng; đường tổ hợp dài hơn. \\ \hline
-7 & 2 & 7 & 1 & 100,0 MSPS & 7 chuỗi cộng nối tiếp mỗi tầng, giảm mạnh $F_{\max}$. \\ \hline
-14 & 1 & 6 & 1 & 100,0 MSPS & Tổ hợp hoàn toàn 14 phép quay trong 1 chu kỳ, $F_{\max}$ thấp nhất. \\
-\hline
-\end{tabularx}
-\end{table}
-
-\begin{table}[htbp]
-\centering
-\caption{Khảo sát không gian thiết kế theo số vòng lặp \texttt{ITERATIONS} ($\text{PIPE\_STEP} = 1$, $\text{GUARD} = 2$, \texttt{Q2.14}).}
+\caption{Khảo sát không gian thiết kế thuần lõi theo \texttt{ITERATIONS} ($\text{PIPE\_STEP} = 1$, $\text{GUARD} = 2$, \texttt{Q2.14}).}
 \label{tab:sec9-dse-iter}
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
+\small
+\setlength{\tabcolsep}{4pt}
 \renewcommand{\tabularxcolumn}[1]{m{#1}}
 \begin{tabularx}{\textwidth}{|c|c|c|>{\centering\arraybackslash}X|c|c|c|}
 \hline
-\textbf{ITER ($N$)} & \textbf{Latency} & \tcell{\textbf{CPR}\\\textbf{(Pipe/FSM)}} & \tcell{\textbf{Throughput @100 MHz}\\\textbf{(Pipe vs. FSM)}} & \textbf{Tăng tốc} & \tcell{\textbf{LUT lõi OOC}\\($49N + 169$)} & \textbf{WCE ($G=2$)} \\
+\textbf{ITER ($N$)} & \textbf{Latency} & \tcell{\textbf{CPR}\\\textbf{(Pipe/FSM)}} & \tcell{\textbf{Throughput @100 MHz}\\\textbf{(Pipe vs. FSM)}} & \textbf{Tăng tốc} & \tcell{\textbf{LUT OOC}\\($49N + 169$)} & \textbf{WCE ($G=2$)} \\
 \hline
-4 & 9 clk & 1 / 10 & 100,0 vs. 10,00 MSPS & $10{,}0\times$ & 365 & 2.034,84 LSB \\ \hline
-6 & 11 clk & 1 / 12 & 100,0 vs. 8,33 MSPS & $12{,}0\times$ & 463 & 511,15 LSB \\ \hline
 8 & 13 clk & 1 / 14 & 100,0 vs. 7,14 MSPS & $14{,}0\times$ & 561 & 128,08 LSB \\ \hline
 10 & 15 clk & 1 / 16 & 100,0 vs. 6,25 MSPS & $16{,}0\times$ & 659 & 32,67 LSB \\ \hline
 12 & 17 clk & 1 / 18 & 100,0 vs. 5,56 MSPS & $18{,}0\times$ & 757 & 9,19 LSB \\ \hline
@@ -119,16 +87,9 @@ Bảng~\ref{tab:sec9-dse-pipestep}, Bảng~\ref{tab:sec9-dse-iter} và Hình~\re
 \end{tabularx}
 \end{table}
 
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=\textwidth]{fig9_dse_sweep.png}
-    \caption{Khảo sát không gian thiết kế thuần lõi OOC: thông lượng (a), chu kỳ mỗi kết quả CPR (b), độ sâu và độ trễ theo \texttt{PIPE\_STEP} (c), và quy mô LUT OOC theo \texttt{ITERATIONS} (d).}
-    \label{fig:sec9-dse-sweep}
-\end{figure}
-
 \begin{itemize}[leftmargin=*, itemsep=2pt]
-    \item \textbf{Chọn \texttt{PIPE\_STEP = 1}:} Giữ mỗi tầng đường ống chỉ gồm đúng $1$ bước xoay dây cứng, cắt ngắn đường tới hạn để đạt $F_{\max} = 202{,}80\text{ MHz}$ trong khi bảo toàn $\text{CPR} = 1$.
-    \item \textbf{Chọn \texttt{ITERATIONS = 14}:} Tăng từ $N=14$ lên $N=16$ tốn thêm $+98\text{ LUT}$ ($+11{,}5\%$) và $+2$ chu kỳ trễ nhưng chỉ giảm WCE thêm $0{,}47\text{ LSB}$, do đó $N=14$ là điểm dừng hiệu quả nhất.
+    \item \textbf{Lựa chọn $\texttt{PIPE\_STEP} = 1$:} Tăng $\text{PIPE\_STEP}$ từ $1 \rightarrow 14$ rút ngắn độ sâu ống dẫn từ $14 \rightarrow 1$ tầng (độ trễ $19 \rightarrow 6$ chu kỳ) và giữ $\text{CPR}=1$, nhưng ghép nhiều bộ cộng nối tiếp trên mỗi tầng khiến $F_{\max}$ sụt giảm mạnh; do đó $\text{PIPE\_STEP}=1$ tối ưu cho tốc độ xung nhịp ($202{,}80\text{ MHz}$).
+    \item \textbf{Lựa chọn $\texttt{ITERATIONS} = 14$:} Tăng tiếp từ $N=14$ lên $N=16$ tốn thêm $+98\text{ LUT}$ ($+11{,}5\%$) và $+2$ chu kỳ trễ nhưng chỉ giảm WCE thêm $0{,}47\text{ LSB}$, khẳng định $N=14$ là điểm dừng hiệu quả nhất.
 \end{itemize}
 
 % ------------------------------------------------------------------------------
@@ -136,9 +97,8 @@ Bảng~\ref{tab:sec9-dse-pipestep}, Bảng~\ref{tab:sec9-dse-iter} và Hình~\re
 \label{sec:sec9-tradeoff-analysis}
 % ------------------------------------------------------------------------------
 
-Tổng hợp số liệu đo OOC cho thấy sự đánh đổi rõ rệt giữa hai kiến trúc lõi trên nền tảng \texttt{XC7A100T}:
 \begin{itemize}[leftmargin=*, itemsep=2pt]
-    \item \textbf{Diện tích -- Tần số:} Trải phẳng 14 tầng làm \texttt{cordic\_pipeline} tăng tài nguyên lên $855\text{ LUT}$ ($3{,}33\times$) và $875\text{ FF}$ ($5{,}76\times$) so với \texttt{cordic\_baseline} ($257\text{ LUT}$, $152\text{ FF}$), song vẫn chỉ chiếm $1{,}35\%$ LUT của chip ($0$ DSP, $0$ BRAM) và bù lại triệt tiêu hoàn toàn Barrel Shifter trên đường tới hạn, nâng $F_{\max}$ thêm \textbf{$+61{,}43\%$} lên \textbf{202,80 MHz}.
-    \item \textbf{Thông lượng -- Độ trễ:} Cả hai lõi đều có độ trễ $19$ chu kỳ ($190{,}0\text{ ns}$ tại $100\text{ MHz}$), nhưng tại $F_{\max}$ lõi \texttt{pipeline} rút thời gian trễ thực xuống $93{,}69\text{ ns}$ ($-38{,}05\%$) và đạt thông lượng \textbf{$20\times$} ở $100\text{ MHz}$ (\textbf{$32{,}28\times$} ở $F_{\max}$).
-    \item \textbf{Công suất -- Năng lượng trên mỗi mẫu:} Công suất động của \texttt{cordic\_pipeline} cao hơn ($0{,}037\text{ W}$ so với $0{,}003\text{ W}$) do 14 tầng thanh ghi cùng chuyển mạch mỗi chu kỳ, tuy nhiên do xuất mẫu nhanh gấp $20\times$ nên năng lượng động tiêu thụ trên mỗi kết quả giảm mạnh từ $600{,}0\text{ pJ/mẫu}$ xuống còn \textbf{370,0 pJ/mẫu} (\textbf{$-38{,}33\%$}).
+    \item \textbf{Diện tích -- Tần số:} \texttt{cordic\_pipeline} dùng nhiều tài nguyên hơn ($3{,}33\times$ LUT, $5{,}76\times$ FF) song vẫn chỉ chiếm $1{,}35\%$ LUT của chip ($0$ DSP, $0$ BRAM) và nâng $F_{\max}$ thêm \textbf{$+61{,}43\%$} lên \textbf{202,80 MHz}.
+    \item \textbf{Thông lượng -- Độ trễ:} Cùng độ trễ $19$ chu kỳ nhưng lõi \texttt{pipeline} đạt thông lượng gấp \textbf{$20{,}0\times$} ở $100\text{ MHz}$ (\textbf{$32{,}3\times$} ở $F_{\max}$) và rút độ trễ thực tại $F_{\max}$ còn $93{,}69\text{ ns}$ ($-38{,}05\%$).
+    \item \textbf{Công suất -- Năng lượng trên mỗi mẫu:} Dù công suất động cao hơn ($37\text{ mW}$ vs. $3\text{ mW}$), tốc độ xuất mẫu nhanh gấp $20\times$ giúp năng lượng động trên mỗi phép tính giảm từ $600{,}0\text{ pJ}$ xuống \textbf{370,0 pJ/mẫu} (\textbf{$-38{,}33\%$}).
 \end{itemize}

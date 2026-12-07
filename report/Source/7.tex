@@ -21,27 +21,27 @@ Chương này trình bày kiến trúc môi trường kiểm chứng đơn vị 
 \end{itemize}
 
 % ------------------------------------------------------------------------------
-\subsection{Mô phỏng và phân tích dạng sóng lõi CORDIC thuần}
+\subsection{Tổng hợp kịch bản kiểm chứng và phân tích dạng sóng lõi CORDIC thuần}
 \label{subsec:sec7-core-wave}
 % ------------------------------------------------------------------------------
 
-Bảng~\ref{tab:sec7-unit-cases} tóm tắt bộ kịch bản kiểm thử cho hai lõi \texttt{cordic\_baseline} và \texttt{cordic\_pipeline}. Hình~\ref{fig:sec7-wave-base} và Hình~\ref{fig:sec7-wave-pipe} trích xuất dạng sóng mô phỏng thực tế từ Verilator để đối chiếu trực tiếp cơ chế vận hành của hai kiến trúc.
+Bảng~\ref{tab:sec7-unit-summary} tổng hợp toàn bộ 4 bộ testbench đơn vị trên \textbf{Verilator 5.050}, khẳng định cả hai lõi đạt độ tin cậy $100\%$ với $0$ lỗi. Hình~\ref{fig:sec7-wave-base} và Hình~\ref{fig:sec7-wave-pipe} trích xuất dạng sóng mô phỏng thực tế để đối chiếu trực tiếp cơ chế vận hành của hai kiến trúc.
 
 \begin{table}[htbp]
 \centering
-\caption{Danh mục testbench và kịch bản kiểm chứng cho hai lõi CORDIC thuần (\texttt{cordic/tb/}).}
-\label{tab:sec7-unit-cases}
+\caption{Tổng hợp kịch bản và kết quả kiểm chứng tự động cho hai lõi CORDIC thuần trên Verilator 5.050.}
+\label{tab:sec7-unit-summary}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\tabularxcolumn}[1]{m{#1}}
 \begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{4.1cm}|c|>{\raggedright\arraybackslash}X|c|}
 \hline
-\textbf{Testbench} & \textbf{DUT} & \multicolumn{1}{c|}{\textbf{Phạm vi kịch bản kiểm thử}} & \textbf{Kết quả} \\
+\textbf{Testbench} & \textbf{DUT} & \multicolumn{1}{c|}{\textbf{Phạm vi kịch bản kiểm thử}} & \textbf{Quy mô \& Kết quả} \\
 \hline
 \texttt{tb\_cordic\_baseline.sv} & \texttt{cordic\_baseline} & \textbf{S1--S10:} Quét dải trong/ngoài $[-\pi,+\pi]$, biên góc phần tư, bắt tay \texttt{start/busy/done}, bỏ qua \texttt{start} khi \texttt{busy=1}, reset giữa chừng và tham số thay thế. & \textbf{408 checks PASS} \\ \hline
 \texttt{tb\_cordic\_baseline\_extended.sv} & \texttt{cordic\_baseline} & \textbf{5 nhóm mở rộng:} $\pm 8\text{ LSB}$ quanh $\pm\pi/2, \pm\pi, \pm\pi/4$; 200 mẫu ngẫu nhiên; reset khi đang \texttt{busy}; cấu hình \texttt{WIDTH=20, ITER=16}. & \textbf{241 tests PASS} \\ \hline
 \texttt{tb\_cordic\_pipeline.sv} & \texttt{cordic\_pipeline} & \textbf{P1--P10:} Nạp liên tục $1$ mẫu/chu kỳ, chuẩn hóa $\pm 20\pi$, bội $\pm\pi/2$, biên wrap $\pm 2\text{ LSB}$, mã cực trị, khe \texttt{valid} ngẫu nhiên, reset mid-stream, 1.000 mẫu dày đặc. & \textbf{2.265 checks PASS} \\ \hline
-\texttt{tb\_cordic\_compare.sv} & Cả 2 lõi & Quét đối chứng định lượng sai số (\texttt{max\_err\_lsb}, \texttt{rms\_err\_lsb}, \texttt{eff\_bits}, \texttt{CPR}) trên lưới \texttt{Q3.13}. & \textbf{Khớp bit-exact} \\
+\texttt{tb\_cordic\_compare.sv} & Cả 2 lõi & Quét đối chứng định lượng sai số trên lưới \texttt{Q3.13} ($12{.}868$ điểm pipeline / $3{.}217$ điểm FSM). & \textbf{Khớp bit-exact} \\
 \hline
 \end{tabularx}
 \end{table}
@@ -64,29 +64,3 @@ Bảng~\ref{tab:sec7-unit-cases} tóm tắt bộ kịch bản kiểm thử cho h
     \item \textbf{Trên dạng sóng \texttt{cordic\_baseline} (Hình~\ref{fig:sec7-wave-base}):} Sau khi nhả \texttt{rst\_n}, xung \texttt{start = 1} tại $t = 35\text{ ns}$ chốt góc \texttt{0x9B78} ($-\pi$) và đẩy FSM tuần tự qua \texttt{ST\_N1} $\rightarrow$ \texttt{ST\_N2} $\rightarrow$ \texttt{ST\_N3}, rồi giữ tại \texttt{ST\_RUN} trong 14 chu kỳ (\texttt{dut.l\_cnt} đếm từ $0$ đến $13$), làm tròn ở \texttt{ST\_RND} và bật xung \texttt{done = 1} đúng tại $t = 225\text{ ns}$ ($\text{Latency} = 19\text{ clk}$), xuất $\cos = \texttt{0xC000}$ ($-1{,}0$) và $\sin = \texttt{0x0001}$. Phép tính thứ hai chỉ được kích hoạt sau khi về \texttt{ST\_IDLE}, tạo nhịp $\text{CPR} = 20\text{ chu kỳ/mẫu}$.
     \item \textbf{Trên dạng sóng \texttt{cordic\_pipeline} (Hình~\ref{fig:sec7-wave-pipe}):} Tín hiệu \texttt{valid\_in} giữ mức cao liên tục với góc mới nạp vào \texttt{phi\_in} ở mỗi cạnh xung nhịp (\texttt{9B78}, \texttt{9BF9}, \texttt{9C7A}, \dots). Sau đúng $19$ chu kỳ ($t = 255 \rightarrow 445\text{ ns}$), \texttt{valid\_out} lên mức \texttt{1} và duy trì liên tục, xuất mỗi chu kỳ một cặp kết quả mới ($\cos = \texttt{C000}, \texttt{C002}, \dots$), đạt thông lượng gấp $20\times$ so với \texttt{cordic\_baseline}.
 \end{itemize}
-
-% ------------------------------------------------------------------------------
-\subsection{Tổng hợp kết quả kiểm chứng lõi CORDIC thuần}
-\label{subsec:sec7-summary}
-% ------------------------------------------------------------------------------
-
-Bảng~\ref{tab:sec7-all-results} tổng hợp kết quả thực thi thực tế của toàn bộ 4 testbench đơn vị trên \textbf{Verilator 5.050}, khẳng định cả hai lõi CORDIC thuần đạt độ tin cậy $100\%$ trước khi tổng hợp phần cứng và đóng gói vào Top FPGA Wrapper.
-
-\begin{table}[htbp]
-\centering
-\caption{Tổng hợp kết quả kiểm chứng tự động cho hai lõi CORDIC thuần trên Verilator 5.050.}
-\label{tab:sec7-all-results}
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\tabularxcolumn}[1]{m{#1}}
-\begin{tabularx}{\textwidth}{|l|>{\raggedright\arraybackslash}X|c|c|}
-\hline
-\textbf{Công cụ / Môi trường} & \multicolumn{1}{c|}{\textbf{Testbench}} & \textbf{Quy mô kiểm tra} & \textbf{Kết quả} \\
-\hline
-Verilator 5.050 (Unit) & \texttt{tb\_cordic\_baseline} & 408 checks (S1--S10) & \textbf{PASS (0 lỗi)} \\ \hline
-Verilator 5.050 (Unit) & \texttt{tb\_cordic\_baseline\_extended} & 241 tests (5 nhóm mở rộng) & \textbf{PASS (0 lỗi)} \\ \hline
-Verilator 5.050 (Unit) & \texttt{tb\_cordic\_pipeline} & 2.265 checks (P1--P10) & \textbf{PASS (0 lỗi)} \\ \hline
-Verilator 5.050 (Unit) & \texttt{tb\_cordic\_compare} & 12.868 điểm pipe / 3.217 điểm FSM & \textbf{DONE (bit-exact)} \\
-\hline
-\end{tabularx}
-\end{table}

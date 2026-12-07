@@ -94,7 +94,39 @@ Giao diện cổng vào/ra của mô-đun đỉnh \texttt{cordic\_top\_nexys7} v
 
 \subsection{Luồng thực thi giao tiếp FPGA $\leftrightarrow$ Host PC trong quá trình Demo}\label{subsec:sec8-demo-flow}
 
-Khi trình diễn thực tế, kịch bản \texttt{demo\_cordic\_uart.py} trên Host PC giao tiếp với \texttt{top\_wrap} qua USB-UART ($115{.}200\text{ bps}$, \texttt{8N1}) trên nền giao thức \textbf{Downlink 3 byte} (\texttt{>Bh}: \texttt{Frame(3B) [CMD: 01 | DATA: Angle\_H Angle\_L]}) và \textbf{Uplink 4 byte} (\texttt{Pkt(4B) [DATA: Cos\_H Cos\_L | Sin\_H Sin\_L]}) theo hai chế độ vận hành như Hình~\ref{fig:sec8-demo-flow}:
+Khi trình diễn thực tế, kịch bản \texttt{demo\_cordic\_uart.py} trên Host PC giao tiếp với \texttt{top\_wrap} qua cầu USB-UART (\texttt{axi\_uartlite\_0}) ở tốc độ $115{.}200\text{ bps}$, chuẩn khung \texttt{8N1} ($1\text{ bit Start} + 8\text{ bit Data LSB-first} + 1\text{ bit Stop} = 10\text{ bit/byte}$, tương ứng $\approx 86{,}8\,\mu\text{s/byte}$). Toàn bộ dữ liệu trao đổi được đóng gói nhị phân theo thứ tự \textbf{Big-Endian (MSB-first)} gồm \textbf{Downlink 3 byte} và \textbf{Uplink 4 byte} như Bảng~\ref{tab:sec8-uart-frame} và Hình~\ref{fig:sec8-demo-flow}.
+
+\begin{table}[htbp]
+\centering
+\caption{Cấu trúc khung gói tin UART hai chiều giữa Host PC và Top FPGA Wrapper (\texttt{Big-Endian}).}
+\label{tab:sec8-uart-frame}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\begin{tabularx}{\textwidth}{|l|c|c|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Chiều truyền} & \textbf{Byte} & \textbf{Trường dữ liệu} & \multicolumn{1}{c|}{\textbf{Ý nghĩa \& Mã hóa}} \\
+\hline
+\multirow{3}{*}{\tcell[l]{\textbf{Downlink (3B)}\\PC $\rightarrow$ FPGA\\(\texttt{struct.pack(">Bh")})}}
+ & Byte 0 & \texttt{CMD[7:0]} & \texttt{0x01} (\texttt{CmdCalc}: tính \& trả 4B); \texttt{0x00} (\texttt{CmdNop}: xóa LED Done); mã khác bị bỏ qua. \\ \cline{2-4}
+ & Byte 1 & \texttt{Angle\_H} (\texttt{[15:8]}) & Byte cao của góc pha \texttt{Q3.13} có dấu ($\text{code} = \text{round}(\theta \cdot 2^{13})$). \\ \cline{2-4}
+ & Byte 2 & \texttt{Angle\_L} (\texttt{[7:0]}) & Byte thấp của góc pha \texttt{Q3.13}; đủ 3B sẽ kích xung \texttt{uart\_start\_q = 1}. \\
+\hline
+\multirow{4}{*}{\tcell[l]{\textbf{Uplink (4B)}\\FPGA $\rightarrow$ PC\\(\texttt{struct.unpack(">hh")})}}
+ & Byte 0 & \texttt{Cos\_H} (\texttt{[15:8]}) & Byte cao của $\cos(\theta)$ định dạng \texttt{Q2.14} ($\text{scale} = 2^{14}$). \\ \cline{2-4}
+ & Byte 1 & \texttt{Cos\_L} (\texttt{[7:0]}) & Byte thấp của $\cos(\theta)$ định dạng \texttt{Q2.14}. \\ \cline{2-4}
+ & Byte 2 & \texttt{Sin\_H} (\texttt{[15:8]}) & Byte cao của $\sin(\theta)$ định dạng \texttt{Q2.14}. \\ \cline{2-4}
+ & Byte 3 & \texttt{Sin\_L} (\texttt{[7:0]}) & Byte thấp của $\sin(\theta)$ định dạng \texttt{Q2.14}. \\
+\hline
+\end{tabularx}
+\end{table}
+
+Cơ chế thu, giải mã và phát trả gói tin trên phần cứng \texttt{cordic\_top\_nexys7} diễn ra tuần tự như sau:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Chiều Downlink (Ghép khung 3 byte):} Mỗi khi \texttt{STAT\_REG[0] == 1} (\texttt{RX\_FIFO} có dữ liệu), FSM đọc từng byte đẩy dịch trái vào thanh ghi \texttt{rx\_frame\_q[15:0]} theo bộ đếm \texttt{rx\_byte\_cnt\_q} ($0 \rightarrow 1 \rightarrow 2$). Ngay tại byte thứ 3, mã lệnh \texttt{rx\_frame\_q[15:8]} được kiểm tra: nếu là \texttt{CmdCalc (0x01)}, giá trị 16-bit \texttt{rx\_frame\_d} được chốt vào \texttt{uart\_phi\_q} kèm xung 1 chu kỳ \texttt{uart\_start\_q = 1} đưa vào lõi \texttt{u\_cordic\_core}; nếu là \texttt{CmdNop (0x00)}, mạch xóa \texttt{done\_flag\_q} và không phát TX.
+    \item \textbf{Chiều Uplink (Đẩy gói 4 byte):} Sau đúng $19$ chu kỳ ($190\text{ ns}$), khi \texttt{cordic\_valid\_out = 1}, wrapper nạp đồng thời \texttt{\{cordic\_cos\_out, cordic\_sin\_out\}} vào thanh ghi dịch 32-bit \texttt{tx\_shift\_q}, đặt \texttt{tx\_byte\_cnt\_q = 4}, bật \texttt{tx\_req\_q = 1} và \texttt{done\_flag\_q = 1}. Mỗi lần \texttt{RX\_FIFO} rỗi và \texttt{TX\_FIFO} chưa đầy (\texttt{STAT\_REG[3] == 0}), FSM ghi byte cao nhất \texttt{tx\_shift\_q[31:24]} ra UART rồi dịch trái 8 bit cho tới khi gửi đủ 4 byte.
+    \item \textbf{Ví dụ minh họa:} Với góc $\theta = 36^\circ$ ($\approx 0{,}6283\text{ rad}$), Host PC gửi Downlink 3 byte \texttt{01 14 1B}; sau $190\text{ ns}$ tính toán trên lõi, FPGA đẩy trả Uplink 4 byte \texttt{33 C8 25 9D}, tương ứng $\cos(36^\circ) = +0{,}809082$ và $\sin(36^\circ) = +0{,}587708$.
+\end{itemize}
 
 \begin{figure}[htbp]
     \centering
@@ -152,80 +184,52 @@ Vivado XSim (Real IP) & \texttt{tb\_cordic\_top\_nexys7\_demo} & 46 checks, 21 p
 \end{tabularx}
 \end{table}
 
-\subsection{Tóm tắt tài nguyên phần cứng (Vivado Resource Summary)}\label{subsec:sec8-util}
+\subsection{Tổng hợp tài nguyên, thời gian tĩnh (STA), công suất và Bitstream}\label{subsec:sec8-impl-summary}
 
-Bảng~\ref{tab:sec8-util-summary} và Hình~\ref{fig:sec8-resource} tổng hợp tài nguyên sau triển khai (\textit{Vivado Post-Implementation Summary}) của \texttt{top\_wrap} (\texttt{cordic\_top\_nexys7}) và tỷ trọng phân cấp của ba khối chức năng trên chip \texttt{XC7A100T}.
+Bảng~\ref{tab:sec8-impl-summary} và Dashboard Hình~\ref{fig:sec8-impl-summary} tổng hợp toàn bộ kết quả sau triển khai (\textit{Vivado Post-Implementation Summary}) của hệ thống hoàn chỉnh \texttt{top\_wrap} (\texttt{cordic\_top\_nexys7}) trên chip \texttt{XC7A100T-1CSG324C} tại xung nhịp mục tiêu $100\text{ MHz}$.
 
 \begin{table}[htbp]
 \centering
-\caption{Tóm tắt tài nguyên sau triển khai của Top FPGA Wrapper (\texttt{cordic\_top\_nexys7}) trên \texttt{XC7A100T}.}
-\label{tab:sec8-util-summary}
+\caption{Tổng hợp tài nguyên, thời gian tĩnh (STA), công suất và Bitstream của Top FPGA Wrapper (\texttt{cordic\_top\_nexys7 @ 100 MHz}).}
+\label{tab:sec8-impl-summary}
 \small
+\setlength{\tabcolsep}{4pt}
 \renewcommand{\tabularxcolumn}[1]{m{#1}}
-\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|r|r|r|r|r|}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{4.9cm}|c|>{\raggedright\arraybackslash}X|}
 \hline
-\textbf{Đối tượng / Phân cấp} & \multicolumn{1}{c|}{\textbf{LUT}} & \multicolumn{1}{c|}{\textbf{FF}} & \multicolumn{1}{c|}{\textbf{DSP48E1}} & \multicolumn{1}{c|}{\textbf{BRAM}} & \multicolumn{1}{c|}{\textbf{IOB}} \\
+\textbf{Hạng mục (Post-Implementation)} & \textbf{Giá trị đo} & \multicolumn{1}{c|}{\textbf{Phân tích / Ghi chú chi tiết}} \\
 \hline
-\textbf{Toàn hệ thống (\texttt{cordic\_top\_nexys7})} & \textbf{995 (1,57\%)} & \textbf{1.074 (0,85\%)} & \textbf{0 (0,00\%)} & \textbf{0 (0,00\%)} & \textbf{7 (3,33\%)} \\
+\multicolumn{3}{|l|}{\textbf{1. Tài nguyên phần cứng trên \texttt{XC7A100T} (LUT: 63.400 | FF: 126.800 | IOB: 210)}} \\
 \hline
-\quad -- \texttt{u\_cordic\_core} (\texttt{cordic\_pipeline} 14 tầng) & 891 (89,4\%$^*$) & 875 (81,5\%) & 0 & 0 & -- \\ \hline
-\quad -- \texttt{u\_axi\_uartlite} (IP UART 115.200 bps) & 91 (9,1\%$^*$) & 108 (10,1\%) & 0 & 0 & -- \\ \hline
-\quad -- Wrapper (AXI4-Lite FSM + 2-FF Sync) & 15 (1,5\%$^*$) & 91 (8,5\%) & 0 & 0 & -- \\
+Toàn hệ thống (\texttt{cordic\_top\_nexys7}) & \textbf{995 LUT (1,57\%)} & \textbf{1.074 FF (0,85\%)}, $312$ Slice, $237$ CARRY4, $1$ F7 Mux, $1$ BUFGCTRL. \\ \hline
+\quad -- \texttt{u\_cordic\_core} (\texttt{cordic\_pipeline}) & 891 LUT / 875 FF & Chiếm $89{,}4\%$ LUT phân cấp$^*$ và $81{,}5\%$ FF toàn hệ thống. \\ \hline
+\quad -- \texttt{u\_axi\_uartlite} + Wrapper FSM & 106 LUT / 199 FF & \texttt{axi\_uartlite\_0} ($91$ LUT, $108$ FF) + AXI4-Lite FSM \& Sync ($15$ LUT, $91$ FF). \\ \hline
+BRAM / DSP48E1 / Bonded IOB & \textbf{0 / 0 / 7 (3,33\%)} & Thuần logic, không dùng bộ nhân phần cứng hay bộ nhớ khối. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{2. Đóng thời gian tĩnh STA tại xung nhịp $100\text{ MHz}$ ($T_{\text{clk}} = 10{,}000\text{ ns}$)}} \\
+\hline
+Setup / Hold / Pulse Width Slack & \textbf{+5,215 / +0,016 / +4,020 ns} & \textbf{MET} --- $0$ vi phạm trên toàn bộ $1{.}371$ đường nội bộ. \\ \hline
+Tần số cực đại ($F_{\max}$ / $T_{\min}$) & \textbf{208,99 MHz} / $4{,}785\text{ ns}$ & Đạt $> 2{,}09\times$ mục tiêu $100\text{ MHz}$; đường tới hạn $4{,}784\text{ ns}$ ($6$ cấp logic trong \texttt{u\_core}). \\
+\hline
+\multicolumn{3}{|l|}{\textbf{3. Công suất trên chip \& Tệp cấu hình Bitstream}} \\
+\hline
+Tổng công suất (Static / Dynamic) & \textbf{0,126 W} (0,097 / 0,028 W) & Tĩnh $77{,}0\%$, động $22{,}2\%$ (\texttt{u\_cordic\_core} $0{,}026\text{ W}$); $T_j = 25{,}6\,^\circ\text{C}$ ($\Theta_{JA}=4{,}6\,^\circ\text{C/W}$). \\ \hline
+Tệp \texttt{cordic\_top\_nexys7.bit} & \textbf{3.825.902 byte} ($3{,}65\text{ MiB}$) & Định tuyến sạch $1{.}384/1{.}384$ nets, \textbf{0 lỗi DRC}, sẵn sàng nạp kit Nexys A7. \\
 \hline
 \end{tabularx}
-\par\vspace{1.5mm}\noindent
-{\footnotesize \textit{$^*$Ghi chú:} Tổng LUT theo phân cấp bằng $997$ (chênh $2$ LUT so với tổng phẳng $995$ gồm $985$ Logic LUT và $10$ SRL do tối ưu ghép LUT xuyên biên khối); toàn chip chiếm $312$ Slice, $237$ CARRY4, $1$ F7 Mux và $1$ BUFGCTRL trong tổng $63{.}400$ LUT, $126{.}800$ FF, $240$ DSP48E1, $135$ BRAM và $210$ IOB.\par}
+\par\vspace{1.2mm}\noindent
+{\raggedright\scriptsize $^*$Tổng LUT phân cấp ($891 + 91 + 15 = 997$) chênh $2\text{ LUT}$ so với tổng phẳng $995$ ($985$ Logic LUT + $10$ SRL) do Vivado tối ưu ghép LUT xuyên biên khối.\par}
 \end{table}
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=\textwidth]{fig8_resource_hierarchy.png}
-    \caption{Tóm tắt tài nguyên sử dụng (a) và phân rã theo phân cấp khối chức năng của Top FPGA Wrapper (b).}
-    \label{fig:sec8-resource}
+    \includegraphics[width=\textwidth]{fig10_impl_summary.png}
+    \caption{Dashboard kết quả Post-Implementation của Top FPGA Wrapper (\texttt{cordic\_top\_nexys7}): (a) phân bổ LUT/FF theo khối, (b) ngân sách STA tại $100\text{ MHz}$, (c) công suất trên chip và Bitstream.}
+    \label{fig:sec8-impl-summary}
 \end{figure}
 
 \begin{itemize}[leftmargin=*, itemsep=2pt]
-    \item \textbf{Chiếm dụng chip rất nhỏ:} Toàn bộ hệ thống \texttt{top\_wrap} chỉ sử dụng \textbf{1,57\% LUT} ($995$) và \textbf{0,85\% FF} ($1{.}074$), phần lõi \texttt{u\_cordic\_core} chiếm chủ yếu ($891\text{ LUT}$, $875\text{ FF}$).
-    \item \textbf{Mạch điều khiển gọn nhẹ:} Giao thức AXI4-Lite Master FSM thuần phần cứng chỉ tốn $15\text{ LUT}$ và $91\text{ FF}$, kết hợp IP \texttt{axi\_uartlite\_0} ($91\text{ LUT}$, $108\text{ FF}$) tiết kiệm đáng kể so với dùng vi xử lý mềm.
-    \item \textbf{Không dùng DSP và BRAM:} Toàn bộ thiết kế đạt tuyệt đối \textbf{0 DSP48E1} và \textbf{0 BRAM}.
-\end{itemize}
-
-\subsection{Thời gian tĩnh (STA), Tóm tắt công suất (Power Summary) và Bitstream}\label{subsec:sec8-sta-power}
-
-Bảng~\ref{tab:sec8-sta-power} và Hình~\ref{fig:sec8-sta-power} tổng hợp các chỉ tiêu đóng thời gian tĩnh, bản tóm tắt công suất (\textit{Vivado Power Summary}) của \texttt{top\_wrap} tại $100\text{ MHz}$ và kết quả xuất tệp \textit{bitstream}.
-
-\begin{table}[htbp]
-\centering
-\caption{Tóm tắt thời gian tĩnh (STA) và công suất của Top FPGA Wrapper tại $100\text{ MHz}$ (Vivado Post-Route Summary).}
-\label{tab:sec8-sta-power}
-\small
-\renewcommand{\tabularxcolumn}[1]{m{#1}}
-\begin{tabularx}{\textwidth}{|l|r|>{\raggedright\arraybackslash}X|}
-\hline
-\textbf{Chỉ số STA / Công suất (\texttt{top\_wrap})} & \multicolumn{1}{c|}{\textbf{Giá trị đo}} & \multicolumn{1}{c|}{\textbf{Đánh giá / Ghi chú}} \\
-\hline
-Setup Slack (\texttt{WNS} / \texttt{TNS}) & $+5{,}215\text{ ns}$ / $0\text{ ns}$ & \textbf{MET} ($0$ lỗi trên toàn bộ $1{.}371$ đường nội bộ) \\ \hline
-Hold Slack (\texttt{WHS} / \texttt{THS}) & $+0{,}016\text{ ns}$ / $0\text{ ns}$ & \textbf{MET} ($0$ vi phạm hold) \\ \hline
-Pulse Width (\texttt{WPWS} / \texttt{TPWS}) & $+4{,}020\text{ ns}$ / $0\text{ ns}$ & \textbf{MET} ($0$ lỗi trên $1{.}093$ điểm) \\ \hline
-Tần số cực đại ($F_{\max}$ / $T_{\min}$) & \textbf{208,986 MHz} / $4{,}785\text{ ns}$ & Đạt $> 2{,}09\times$ xung nhịp mục tiêu $100\text{ MHz}$ \\ \hline
-Đường tới hạn (\textit{Critical Path}) & $4{,}784\text{ ns}$ & Nằm trong tầng xoay \texttt{u\_core} ($6$ cấp logic) \\ \hline
-Tổng công suất (\textit{Total On-Chip Power}) & \textbf{0,126 W} & Công suất tĩnh: \textbf{0,097 W} ($77{,}0\%$) \,|\, Công suất động: \textbf{0,028 W} ($22{,}2\%$) \\ \hline
-Công suất động lõi \texttt{u\_cordic\_core} & $0{,}026\text{ W}$ & Khối \texttt{u\_core} tiêu thụ $0{,}024\text{ W}$ (năng lượng lõi $260\text{ pJ/mẫu}$) \\ \hline
-Nhiệt độ tiếp giáp ($T_j$ / $\Theta_{JA}$) & $25{,}6\,^\circ\text{C}$ / $4{,}6\,^\circ\text{C/W}$ & Biên nhiệt an toàn (nhiệt độ môi trường $25\,^\circ\text{C}$) \\ \hline
-Tệp Bitstream (\texttt{cordic\_top\_nexys7.bit}) & $3{.}825{.}902\text{ byte}$ & Hoàn tất sạch với \textbf{0 lỗi}, định tuyến $1{.}384/1{.}384$ nets, đạt chuẩn DRC \\
-\hline
-\end{tabularx}
-\end{table}
-
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=\textwidth]{fig8_sta_power.png}
-    \caption{Đóng thời gian tĩnh STA (a) và tóm tắt công suất trên chip của Top FPGA Wrapper tại $100\text{ MHz}$ (b).}
-    \label{fig:sec8-sta-power}
-\end{figure}
-
-\begin{itemize}[leftmargin=*, itemsep=2pt]
-    \item \textbf{Đóng thời gian vững chắc:} Với $T_{\min} = T_{\text{clk}} - \text{WNS} = 4{,}785\text{ ns}$, tần số cực đại toàn hệ thống đạt \textbf{208,986 MHz} (dự trữ setup $52{,}15\%$ tại $100\text{ MHz}$), mọi đường tín hiệu ($1{.}384/1{.}384$ nets) đều định tuyến sạch.
-    \item \textbf{Tiêu thụ công suất thấp:} Tổng công suất chỉ \textbf{0,126 W} (công suất động toàn chip chỉ $0{,}028\text{ W}$), giữ $T_j = 25{,}6\,^\circ\text{C}$ không cần tản nhiệt phụ trợ.
-    \item \textbf{Sẵn sàng nạp board thực nghiệm:} Tệp \texttt{cordic\_top\_nexys7.bit} ($3{,}65\text{ MiB}$) đã được xuất sạch với $0$ lỗi để nạp lên kit Nexys A7-100T ở Mục~\ref{sec:fpga-exp}.
+    \item \textbf{Gọn nhẹ, 0 DSP/BRAM:} Toàn hệ thống \texttt{top\_wrap} chỉ chiếm \textbf{1,57\% LUT} ($995$) và \textbf{0,85\% FF} ($1{.}074$), phần giao tiếp UART + AXI4-Lite FSM thuần phần cứng chỉ tốn $106\text{ LUT}$ (tiết kiệm đáng kể so với vi xử lý mềm).
+    \item \textbf{Đóng thời gian vững chắc ở $208{,}99\text{ MHz}$:} Dự trữ setup $+5{,}215\text{ ns}$ ($52{,}2\%$) tại $100\text{ MHz}$, định tuyến sạch $100\%$ ($1{.}384/1{.}384$ nets, $0$ lỗi).
+    \item \textbf{Công suất thấp \& sẵn sàng nạp board:} Tổng công suất chỉ \textbf{0,126 W} ($T_j = 25{,}6\,^\circ\text{C}$); tệp \texttt{cordic\_top\_nexys7.bit} đã được xuất sạch để triển khai thực nghiệm ở Mục~\ref{sec:fpga-exp}.
 \end{itemize}
