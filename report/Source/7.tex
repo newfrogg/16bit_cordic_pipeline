@@ -2,65 +2,262 @@
 % Chương 7: Mô phỏng và kiểm chứng (Simulation & Verification)
 % ==============================================================================
 
-Chương này trình bày kiến trúc môi trường kiểm chứng đơn vị (\textit{Unit-Level}), kịch bản kiểm thử và dạng sóng mô phỏng thực tế trên \textbf{Verilator 5.050} cho hai \textbf{lõi CORDIC thuần} (\texttt{cordic\_baseline} và \texttt{cordic\_pipeline}). Phần kiểm chứng mô phỏng tích hợp hệ thống và dạng sóng của \textbf{Top FPGA Wrapper} (\texttt{cordic\_top\_nexys7}) trên Verilator và Vivado XSim được trình bày riêng tại Chương~10 (Mục~\ref{subsec:sec8-verif-wave}).
+Chương này trình bày kiến trúc môi trường kiểm chứng đơn vị (\textit{Unit-Level}), các kịch bản kiểm thử và phân tích waveform mô phỏng trên \textbf{Vivado XSim} cho hai \textbf{lõi CORDIC thuần} 16-bit: kiến trúc cơ sở lặp tuần tự (\texttt{cordic\_baseline}) và kiến trúc tối ưu đường ống (\texttt{cordic\_pipeline}). Phần kiểm chứng mô phỏng tích hợp hệ thống và waveform của \textbf{Top FPGA Wrapper} (\texttt{cordic\_top\_nexys7}) được trình bày riêng tại Chương~10 (Mục~\ref{subsec:sec8-verif-wave}).
 
 % ------------------------------------------------------------------------------
 \subsection{Kiến trúc môi trường kiểm chứng lõi CORDIC thuần}
 \label{subsec:sec7-env}
 % ------------------------------------------------------------------------------
 
-Để xác minh tuyệt đối độ chính xác số học và nhịp thời gian bắt tay của từng lõi trước khi tích hợp vào hệ thống giao tiếp ngoại vi, môi trường kiểm chứng đơn vị trong \texttt{cordic/tb/} được xây dựng theo kiến trúc tự kiểm tra (\textit{Self-Checking Golden Scoreboard}):
+Để xác minh độ chính xác số học và tính đúng đắn của giao thức điều khiển và kết nối IO trên cả hai kiến trúc trước khi tích hợp wrapper, môi trường kiểm chứng cấp độ đơn vị này được xây dựng bằng SystemVerilog theo kiến trúc tự kiểm tra (\textit{Self-Checking Testbench}) gồm ba bộ testbench: \texttt{tb\_cordic\_sin\_cos.sv}, \texttt{tb\_cordic\_sin\_cos\_pipelined.sv} và \texttt{tb\_cordic\_error.sv}. Kiến trúc kiểm chứng tích hợp bốn cơ chế:
 
 \begin{itemize}[leftmargin=*, itemsep=2.5pt]
-    \item \textbf{Mô hình tham chiếu tự kiểm tra (Golden Scoreboard):} Testbench lưu hàng đợi góc vào (\texttt{real exp\_q[\$]}). Mỗi khi \texttt{valid\_out = 1} hoặc \texttt{done = 1}, đầu ra \texttt{Q2.14} (\texttt{cos\_out}, \texttt{sin\_out}) được đối chiếu trực tiếp với hàm chuẩn dấu phẩy động \texttt{\$cos}/\texttt{\$sin} theo ngưỡng dung sai kết hợp sai số góc dư và sai số lượng tử:
-    \begin{equation}
-        \mathrm{TOL} = 1{,}1 \cdot 2^{1 - \text{ITER}} + \frac{6 + 8 / 2^{\text{GUARD}}}{2^{\text{FRAC}}} \approx 6{,}23 \times 10^{-4} \quad (\approx 10{,}2\text{ LSB Q2.14}).
-        \label{eq:sec7-tol}
-    \end{equation}
-    \item \textbf{Kiểm tra đồng nhất thức lượng giác và độ trễ tuyệt đối:} Mọi mẫu đều phải thỏa mãn $|\cos^2\phi + \sin^2\phi - 1| \le 2{,}5 \times \mathrm{TOL}$ để phát hiện mất hệ số bù $1/K$ hoặc lệch nhánh quay. Với \texttt{cordic\_pipeline}, thanh ghi dịch \texttt{vpipe[18:0]} kiểm tra chính xác từng chu kỳ điều kiện $\texttt{valid\_out} \equiv \texttt{vpipe[18]}$ ($\text{LATENCY} = 19$).
+    \item \textbf{Kiểm tra tham chiếu hai lớp (Floating-Point Scoreboard \& Bit-Accurate Golden Model):}
+    
+    Giá trị góc đầu vào kỳ vọng được lưu phục vụ cho việc đối chiếu (theo từng giao dịch rời rạc ở \texttt{tb\_cordic\_sin\_cos.sv} và qua hàng đợi FIFO \texttt{exp\_q}/\texttt{code\_q} ở \texttt{tb\_cordic\_sin\_cos\_pipelined.sv}). Tại mỗi cạnh lên xung nhịp khi \texttt{done = 1} (lõi tuần tự) hoặc \texttt{valid\_out = 1} (lõi đường ống), cặp output \texttt{Q2.14} (\texttt{cos\_out}, \texttt{sin\_out}) được xác minh đồng thời qua hai lớp:
+    \begin{enumerate}[leftmargin=*, itemsep=1.5pt]
+        \item \textit{Lớp tham chiếu hàm toán học:} Kết quả sẽ được đối chiếu trực tiếp với hàm dấu phẩy động chuẩn \texttt{\$cos}/\texttt{\$sin} có sẵn của SystemVerilog theo ngưỡng dung sai kết hợp sai số góc dư thuật toán và sai số lượng tử:
+        \begin{equation}
+            \mathrm{TOL} = 1{,}1 \cdot 2^{1 - \text{ITER}} + \frac{6 + 8 / 2^{\text{GUARD}}}{2^{\text{FRAC}}} \approx 6{,}23 \times 10^{-4} \quad (\approx 10{,}2\text{ LSB Q2.14}).
+            \label{eq:sec7-tol}
+        \end{equation}
+        Đồng thời, mọi mẫu đầu ra đều phải thỏa mãn đồng nhất thức lượng giác $|\cos^2\phi + \sin^2\phi - 1| \le \mathrm{TOL\_ID}$ (với $\mathrm{TOL\_ID} = 2{,}5 \cdot \mathrm{TOL}$) nhằm phát hiện sớm lỗi mất hệ số bù biên độ $1/K$ hoặc lệch nhánh quay.
+        \item \textit{Lớp mô hình vàng chính xác từng bit (\texttt{golden\_calc}):} Hàm tiến hành tái hiện lại số học dấu phẩy tĩnh nguyên của RTL và chỉ giao tiếp qua cổng vào/ra của DUT để so sánh khớp dạng tuyệt đối 4 trạng thái (\texttt{!==}) từng bit (áp dụng cho \textbf{S1--S9} và \textbf{P1--P10}; bất kỳ sai khác $1\text{ bit}$ nào đều tính lỗi). Lớp này giúp bắt lỗi sai lệch triển khai và đối chiếu netlist, trong khi chuẩn \texttt{PASS/FAIL} độc lập về mặt toán học vẫn dựa trên hàm \texttt{\$cos}/\texttt{\$sin} có sẵn.
+    \end{enumerate}
+
+    \item \textbf{Kiểm chứng giao thức điều khiển, kết nối IO và độ trễ chu kỳ:}
+    
+    Với \texttt{cordic\_baseline}, \texttt{tb\_cordic\_sin\_cos.sv} kiểm tra toàn bộ hoạt động hành vi FSM: xung \texttt{done} luôn rộng đúng $1$ chu kỳ, khoảng cách \texttt{start} $\rightarrow$ \texttt{done} luôn bằng $\text{ITERATIONS} + 5$, tín hiệu \texttt{busy} giữ mức cao từ sau khi chốt bắt đầu \texttt{start} tới hết chu kỳ \texttt{done}, output giữ ổn định giữa các giao dịch, tín hiệu kích lên \texttt{start} khi \texttt{busy = 1} sẽ bị bỏ qua cùng với đầu vào tương ứng và mạch được phục hồi sạch sau reset giữa chừng. 
+    
+    Với \texttt{cordic\_pipeline}, thanh ghi dịch tham chiếu \texttt{vpipe[LATENCY-1:0]} kiểm tra từng chu kỳ điều kiện $\texttt{valid\_out} \equiv \texttt{vpipe[LATENCY-1]}$ ($\text{LATENCY} = \lceil \text{ITERATIONS}/\text{PIPE\_STEP}\rceil + 5 = 19$ ở cấu hình mặc định), bao gồm cả trường hợp có delay giữa các dữ liệu đầu vào (\textit{bubble}) và reset xóa ống dẫn (\textit{reset flush}).
+
+    \item \textbf{Kiểm tra tham số lúc biên dịch và định thời kích thích an toàn:}
+    
+    Testbench \texttt{tb\_cordic\_sin\_cos\_pipelined.sv} sẽ kiểm tra hợp lệ tham số ngay lúc biên dịch (sử dụng syntax \texttt{\$fatal}) đối với \texttt{PHI\_INT} $\in [1,4]$, \texttt{FRAC} $\in [4,14]$, \texttt{ITER} $\in [1,16]$, \texttt{PIPE\_STEP} $\in [1,\text{ITER}]$, \texttt{GUARD} $\in [0,6]$ và $\text{FRAC}+\text{GUARD} \ge \text{ANG\_FRAC}$. Trên cả ba bộ testbench, tín hiệu kích thích đầu vào được lái tại giữa chu kỳ ($\texttt{DLY} = T_{\text{clk}}/2$, cạnh xuống đồng hồ) nhằm tránh vi phạm \textit{setup/hold}, còn output được lấy mẫu tại cạnh lên kế tiếp (riêng testbench pipeline được thiết kế thêm khả năng quan sát trễ \textit{clock-to-output}).
+
+    \item \textbf{Đo lường định lượng sai số, độ trễ và thông lượng (\texttt{tb\_cordic\_error.sv}):}
+    
+    Khởi tạo hai lõi trên cùng bộ tham số \texttt{ITER}/\texttt{GUARD}, quét có hệ thống trên lưới \texttt{Q3.13} thuộc $[-\pi,+\pi]$ để thống kê sai số gộp hai kênh (Max Error, RMS, Bias, số bit hiệu dụng) và tự kiểm tra khớp công thức độ trễ cùng nhịp chu kỳ mỗi kết quả (\texttt{CPR}).
 \end{itemize}
 
 % ------------------------------------------------------------------------------
-\subsection{Tổng hợp kịch bản kiểm chứng và phân tích dạng sóng lõi CORDIC thuần}
+\subsection{Tổng hợp kịch bản kiểm chứng và kết quả định lượng}
+\label{subsec:sec7-scenarios}
+% ------------------------------------------------------------------------------
+
+Bảng~\ref{tab:sec7-unit-summary} tổng hợp toàn bộ kịch bản kiểm thử cấp độ đơn vị (\textbf{S1--S10} cho lõi baseline, \textbf{P1--P10} cho lõi pipeline) và bài đo đối chứng định lượng trên ba bộ testbench ở cấu hình chuẩn 16-bit (\texttt{WIDTH=16}, \texttt{FRAC=14}, \texttt{ANG\_FRAC=13}, \texttt{PHI\_INT=2}, \texttt{ITERATIONS=14}, \texttt{PIPE\_STEP=1}, \texttt{GUARD=2}). Cả ba bộ testbench đều hoàn tất với trạng thái \texttt{ALL TESTS PASSED} và $0$ sai lệch so với mô hình vàng.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.15}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\begin{xltabular}{\textwidth}{|>{\raggedright\arraybackslash}m{2.45cm}|>{\centering\arraybackslash}m{2.25cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}m{3.45cm}|}
+\caption{Tổng hợp kịch bản và kết quả kiểm chứng đơn vị cho hai lõi CORDIC thuần trên ba bộ testbench SystemVerilog.}
+\label{tab:sec7-unit-summary} \\
+\hline
+\textbf{Testbench} & \textbf{DUT} & \multicolumn{1}{c|}{\textbf{Phạm vi kịch bản kiểm thử}} & \multicolumn{1}{c|}{\textbf{Kết quả \& Chỉ số đo}} \\
+\hline
+\endfirsthead
+
+\multicolumn{4}{c}{} \\[0pt]
+\hline
+
+\textbf{Testbench} & \textbf{DUT} & \multicolumn{1}{c|}{\textbf{Phạm vi kịch bản kiểm thử}} & \multicolumn{1}{c|}{\textbf{Kết quả \& Chỉ số đo}} \\
+\hline
+\endhead
+
+\hline
+\multicolumn{4}{r}{} \\
+\endfoot
+
+\hline
+\noalign{\vspace{3pt}}
+\multicolumn{4}{@{}p{\textwidth}@{}}{\raggedright\scriptsize\textit{*Ghi chú phạm vi đầu vào:} Với định dạng 16-bit mặc định \texttt{Q3.13} (\texttt{PHI\_INT = 2}), dải góc biểu diễn là $\pm 4\text{ rad}$; các góc vượt $\pm 4\text{ rad}$ trong kịch bản P2/P3 được bỏ qua (chỉ kích hoạt khi tăng \texttt{PHI\_INT > 2}), còn các góc thuộc $(\pi, 4]\text{ rad}$ và $[-4, -\pi)\text{ rad}$ kiểm chứng trực tiếp mạch chuẩn hóa modulo $2\pi$.\newline
+\textit{**Lưu ý về tính tái lập:} Các kịch bản \textbf{S9, P6, P10} sử dụng hàm \texttt{\$urandom} nên chuỗi góc ngẫu nhiên và vị trí khe \textit{bubble} có thể thay đổi khi đổi \texttt{seed} hoặc trình mô phỏng khác nhau; tuy nhiên, toàn bộ tiêu chí \texttt{PASS/FAIL}, khớp golden model và các chỉ số định lượng sai số/độ trễ/thông lượng từ \texttt{tb\_cordic\_error.sv} (quét lưới tất định) không đổi.} \\
+\endlastfoot
+
+\texttt{tb\_cordic\_}\newline\texttt{sin\_cos.sv} &
+\texttt{cordic\_}\newline\texttt{baseline}\newline (kèm instance \texttt{ITER=8, 1} ở S10) &
+\textbf{S1:} Quét tuyến tính $33$ mẫu trên $[-\pi,+\pi]$.\newline
+\textbf{S2:} Biên góc phần tư ($0, \pm\pi/4, \pm\pi/2, \pm 3\pi/4, \pm\pi$, lân cận $\pm\pi/2$ và $+1\text{ LSB}$).\newline
+\textbf{S3:} Tự động chuẩn hóa $10$ góc dương vượt $+\pi$.\newline
+\textbf{S4:} Tự động chuẩn hóa $10$ góc âm vượt $-\pi$.\newline
+\textbf{S5:} Ngưỡng bọc góc $\pm\pi \pm 2\text{ LSB}$ và $2$ mã cực trị.\newline
+\textbf{S6:} Bắt tay \texttt{busy/done}, trễ chính xác, giữ output.\newline
+\textbf{S7:} Bỏ qua xung \texttt{start} khi \texttt{busy = 1}.\newline
+\textbf{S8:} $8$ giao dịch liên tiếp \& phục hồi reset giữa chừng.\newline
+\textbf{S9:} $300$ mã ngẫu nhiên toàn dải + $\sin^2+\cos^2=1$**.\newline
+\textbf{S10:} Cấu hình thay thế (\texttt{ITER=8/G=0}, \texttt{ITER=1/G=0}). &
+\textbf{408 checks PASS}\newline
+($0$ lỗi trên S1--S10);\newline
+$0/390$ lỗi golden;\newline
+Mọi mẫu $\le \mathrm{TOL}$ ($10{,}2\text{ LSB}$);\newline
+Hoàn tất tại $80{,}85\;\mu\text{s}$ ($8{.}085$ chu kỳ). \\
+\hline
+
+\texttt{tb\_cordic\_}\newline\texttt{sin\_cos\_}\newline\texttt{pipelined.sv} &
+\texttt{cordic\_}\newline\texttt{pipeline} &
+\textbf{P1:} Gửi liên tục $400$ mẫu trong $[-\pi,+\pi]$ ($1$ mẫu/chu kỳ).\newline
+\textbf{P2:} Quét $398$ mẫu hợp lệ phủ dải $\pm 3{,}98\text{ rad}$ (vòng lặp $400$ điểm, vùng wrap)*.\newline
+\textbf{P3:} $5$ bội của $\pi/2$ nằm trong dải biểu diễn*.\newline
+\textbf{P4:} $10$ điểm ngưỡng wrap $\pm\pi \pm 2\text{ LSB}$ cả hai dấu.\newline
+\textbf{P5:} $7$ mã cực trị (\texttt{max, min, 0, $\pm$1, max$-$1, min$+$1}).\newline
+\textbf{P6:} $300$ góc ngẫu nhiên kèm khe \texttt{valid\_in} trống**.\newline
+\textbf{P7:} $5$ mẫu đơn lẻ cách quãng (ống dẫn rỗng ở giữa)*.\newline
+\textbf{P8:} Reset xóa ống dẫn (\textit{flush}) giữa dòng \& phục hồi.\newline
+\textbf{P9:} $129$ góc cực nhỏ $\pm 64\text{ LSB}$ ($\sin x \approx x$).\newline
+\textbf{P10:} Dòng $1{.}000$ mẫu ngẫu nhiên liên tục không khe trống**. &
+\textbf{2.265 checks PASS}\newline
+($2{.}284$ mẫu gửi; $1$ mẫu rơi vào cạnh kích reset P8 và $18$ mẫu bị flush);\newline
+$0/2{.}265$ lỗi golden;\newline
+Mọi mẫu $\le \mathrm{TOL}$ ($10{,}2\text{ LSB}$);\newline
+$L = 19$, $\text{CPR} = 1$. \\
+\hline
+
+\texttt{tb\_cordic\_}\newline\texttt{error.sv} &
+Cả 2 lõi &
+Quét đối chứng định lượng tất định trên lưới \texttt{Q3.13} thuộc $[-\pi,+\pi]$ ($12{.}868$ điểm, bước $4$ cho pipeline; $3{.}217$ điểm, bước $16$ cho baseline), tự kiểm tra sai số $\le \mathrm{TOL}$, độ trễ và thông lượng. &
+\textbf{PASS}\newline
+\textbullet~Pipe: $L=19$, $\text{CPR}=1$,\newline
+\phantom{\textbullet~}Max~$=$~$3{,}477$~LSB,\newline
+\phantom{\textbullet~}RMS~$=$~$1{,}018$~LSB.\newline
+\textbullet~FSM: $L=19$, $\text{CPR}=20$,\newline
+\phantom{\textbullet~}Max~$=$~$3{,}110$~LSB,\newline
+\phantom{\textbullet~}RMS~$=$~$1{,}004$~LSB. \\
+\end{xltabular}
+\endgroup
+
+Kiểm tra các hoạt động trên toàn bộ chu kỳ mô phỏng của ba bộ testbench xác nhận không có bất kỳ lỗi giao thức, chuyển trạng thái bất hợp lệ hay trạng thái bất định (\texttt{X}) nào tại các chu kỳ output hợp lệ:
+
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Lõi \texttt{cordic\_baseline} (trên $8{.}085$ chu kỳ):} Kết quả ghi nhận $0$ chuyển trạng thái sai luật trên chu trình $\texttt{IDLE} \rightarrow \texttt{N1} \rightarrow \texttt{N2} \rightarrow \texttt{N3} \rightarrow \texttt{RUN} \rightarrow \texttt{RND} \rightarrow \texttt{DONE} \rightarrow \texttt{IDLE}$. Trong $391$ xung \texttt{start} được chấp nhận có đúng $390$ xung \texttt{done} (giao dịch thứ $391$ bị hủy có chủ đích bởi reset S8 tại chu kỳ thứ $2$ của \texttt{RUN}) và $1$ xung \texttt{start} bị bỏ qua an toàn khi đang \texttt{busy} (S7). Mọi giao dịch hoàn chỉnh đều có khoảng cách \texttt{start} $\rightarrow$ \texttt{done} bằng $19$ chu kỳ, \texttt{RUN} dài $14$ chu kỳ, \texttt{done} rộng $1$ chu kỳ, \texttt{busy} khớp biểu thức $\texttt{state != IDLE}$, và \texttt{cos\_out}/\texttt{sin\_out} chỉ cập nhật tại cạnh $\texttt{RND} \rightarrow \texttt{DONE}$. Trong kịch bản S10, trường hợp \texttt{ITER=8} hoàn thành $17/17$ giao dịch với độ trễ $13$ chu kỳ, còn \texttt{ITER=1} đạt độ trễ $6$ chu kỳ với $\cos(\pi/4) = 11{.}585$.
+    \item \textbf{Lõi \texttt{cordic\_pipeline} ($2{.}284$ mẫu gửi vào, $2{.}265$ mẫu được kiểm tra sau khi trừ $18$ mẫu bị flush bởi reset P8 và $1$ chu kỳ \texttt{valid\_out = 1} rơi đúng thời điểm kích \texttt{rst\_n = 0}):} Tín hiệu \texttt{valid\_out} khớp với \texttt{valid\_in} trễ $19$ chu kỳ; chuỗi \texttt{valid\_out} liên tục dài nhất đạt $1{.}000$ chu kỳ trong P10 ($\text{CPR} = 1$). Toàn bộ kết quả so sánh toán học không xảy ra vi phạm: $|t_q| \le \pi$ sau chuẩn hóa, $|z_0| \le \pi/2$ sau tiền xoay góc phần tư (kích hoạt đầy đủ cả ba nhánh khởi tạo $(\text{GAIN}, 0)$, $(0, +\text{GAIN})$, $(0, -\text{GAIN})$) và đảm bảo hội tụ góc dư $|z| \le \arctan(2^{-L})$ trễn các mẫu hợp lệ. Ngoài ra, chênh lệch nhẹ về sai số cực đại giữa hai lõi trong \texttt{tb\_cordic\_error.sv} ($3{,}477\text{ LSB}$ so với $3{,}110\text{ LSB}$) chỉ xuất phát từ bước lấy mẫu khác nhau (\texttt{STRIDE = 4} so với \texttt{FSM\_STRIDE = 16}), còn tại các góc trùng nhau của hai lõi có giá trị trùng khớp nhau.
+\end{itemize}
+
+% ------------------------------------------------------------------------------
+\subsection{Phân tích waveform mô phỏng trên Vivado XSim}
 \label{subsec:sec7-core-wave}
 % ------------------------------------------------------------------------------
 
-Bảng~\ref{tab:sec7-unit-summary} tổng hợp toàn bộ 4 bộ testbench đơn vị trên \textbf{Verilator 5.050}, khẳng định cả hai lõi đạt độ tin cậy $100\%$ với $0$ lỗi. Hình~\ref{fig:sec7-wave-base} và Hình~\ref{fig:sec7-wave-pipe} trích xuất dạng sóng mô phỏng thực tế để đối chiếu trực tiếp cơ chế vận hành của hai kiến trúc.
+\textbf{Quy ước đo độ trễ (\textit{Latency} = 19 chu kỳ) trên các waveform:}
+Trong hệ thống đồng bộ thực tế, khối phát phía trước đẩy ngõ vào tại một cạnh lên xung nhịp (ví dụ $255\text{ ns}$ ở Hình~\ref{fig:sec7-wave-pipe}) và tầng thanh ghi thứ $19$ xuất kết quả ra cổng tại cạnh lên thứ $19$ sau đó ($445\text{ ns}$), cho độ trễ \textit{launch-to-launch} đúng bằng $19$ chu kỳ ($190\text{ ns}$). Tuy nhiên, để tránh vi phạm \textit{setup/hold} khi chạy mô phỏng định thời, các testbench chủ động dịch thời điểm lái ngõ vào trễ nửa chu kỳ ($\texttt{DLY} = 5\text{ ns}$, tại cạnh xuống đồng hồ). Do đó, trong toàn bộ các waveform dưới đây, độ trễ được đo thống nhất theo cách \textbf{\textit{sample-to-sample}}: Cụ thể từ cạnh lên lõi chốt mẫu đầu vào ($45\text{ ns}$ ở \texttt{cordic\_baseline}; $265\text{ ns}$ ở \texttt{cordic\_pipeline}) đến cạnh lên khối sau và scoreboard lấy mẫu hợp lệ ở đầu ra ($235\text{ ns}$ và $455\text{ ns}$), cho kết quả tương đương là $190\text{ ns} = 19\text{ clk}$ (khoảng $180\text{ ns}$ giữa $45 \rightarrow 225\text{ ns}$ hay $265 \rightarrow 445\text{ ns}$ chỉ là $18$ khoảng chu kỳ từ output tầng $1$ tới output tầng $19$, chưa tính chu kỳ nạp tầng đầu).
 
-\begin{table}[htbp]
-\centering
-\caption{Tổng hợp kịch bản và kết quả kiểm chứng tự động cho hai lõi CORDIC thuần trên Verilator 5.050.}
-\label{tab:sec7-unit-summary}
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\tabularxcolumn}[1]{m{#1}}
-\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{4.1cm}|c|>{\raggedright\arraybackslash}X|c|}
-\hline
-\textbf{Testbench} & \textbf{DUT} & \multicolumn{1}{c|}{\textbf{Phạm vi kịch bản kiểm thử}} & \textbf{Quy mô \& Kết quả} \\
-\hline
-\texttt{tb\_cordic\_baseline.sv} & \texttt{cordic\_baseline} & \textbf{S1--S10:} Quét dải trong/ngoài $[-\pi,+\pi]$, biên góc phần tư, bắt tay \texttt{start/busy/done}, bỏ qua \texttt{start} khi \texttt{busy=1}, reset giữa chừng và tham số thay thế. & \textbf{408 checks PASS} \\ \hline
-\texttt{tb\_cordic\_baseline\_extended.sv} & \texttt{cordic\_baseline} & \textbf{5 nhóm mở rộng:} $\pm 8\text{ LSB}$ quanh $\pm\pi/2, \pm\pi, \pm\pi/4$; 200 mẫu ngẫu nhiên; reset khi đang \texttt{busy}; cấu hình \texttt{WIDTH=20, ITER=16}. & \textbf{241 tests PASS} \\ \hline
-\texttt{tb\_cordic\_pipeline.sv} & \texttt{cordic\_pipeline} & \textbf{P1--P10:} Nạp liên tục $1$ mẫu/chu kỳ, chuẩn hóa $\pm 20\pi$, bội $\pm\pi/2$, biên wrap $\pm 2\text{ LSB}$, mã cực trị, khe \texttt{valid} ngẫu nhiên, reset mid-stream, 1.000 mẫu dày đặc. & \textbf{2.265 checks PASS} \\ \hline
-\texttt{tb\_cordic\_compare.sv} & Cả 2 lõi & Quét đối chứng định lượng sai số trên lưới \texttt{Q3.13} ($12{.}868$ điểm pipeline / $3{.}217$ điểm FSM). & \textbf{Khớp bit-exact} \\
-\hline
-\end{tabularx}
-\end{table}
+Các waveform từ Hình~\ref{fig:sec7-wave-base} đến Hình~\ref{fig:sec7-wave-pipe-reset} được trích xuất trực tiếp từ trình mô phỏng \textbf{Vivado XSim} tại xung nhịp $100\text{ MHz}$ ($T_{\text{clk}} = 10\text{ ns}$, cạnh lên tại $5 + 10k\text{ ns}$, ngõ vào kích thích đổi tại cạnh xuống $10k\text{ ns}$) nhằm minh họa cơ chế vận hành và các trường hợp biên trọng tâm của cả hai lõi.
+
+\begin{itemize}
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=\textwidth]{fig7_wave_cordic_baseline.png}
-    \caption{Dạng sóng mô phỏng Verilator của lõi \texttt{cordic\_baseline}: máy trạng thái 7 trạng thái, \texttt{Latency = 19 clk} và \texttt{CPR = 20 clk/mẫu}.}
+    \includegraphics[width=\textwidth]{Picture/7/fig7_1_wave_base_trans.png}
+    \caption{Waveform cơ bản \texttt{cordic\_baseline} (kịch bản S1, $\phi = -\pi$) kèm kết quả tự kiểm tra trên \texttt{Tcl Console}}
     \label{fig:sec7-wave-base}
 \end{figure}
 
+\item \textbf{Waveform cơ bản của CORDIC baseline}: Vì hình~\ref{fig:sec7-wave-base} (\texttt{cordic\_baseline}) là waveform đầu tiên, nên cần làm rõ đồng thời ba vấn đề: Định dạng số học dữ liệu IO và bus nội bộ, diễn biến phần cứng và cơ chế tự kiểm tra của testbench \texttt{tb\_cordic\_sin\_cos.sv} (các hình tiếp theo chỉ tập trung vào hành vi đặc trưng của từng kịch bản):
+    \begin{enumerate}[leftmargin=*, itemsep=2pt]
+        \item \textit{Định dạng dữ liệu IO và bus nội bộ:}
+        Góc vào \texttt{phi\_in[15:0]} dùng định dạng có dấu 16-bit \texttt{Q3.13} (1 bit dấu, 2 bit nguyên, 13 bit lẻ, hệ số tỷ lệ $\texttt{ASCALE} = 2^{13} = 8{.}192$), tương ứng với dải biểu diễn $[-4, +4)\text{ rad}$, đảm bảo bao trọn khoảng $[-\pi, +\pi]$. Ngoài ra, phần thập phân của định dạng trên còn cho bước lượng tử $2^{-13} \approx 1{,}22 \times 10^{-4}\text{ rad}$ cân bằng với góc dư của $14$ vòng lặp CORDIC ($\arctan 2^{-13}$). Hai output \texttt{cos\_out[15:0]} và \texttt{sin\_out[15:0]} dùng định dạng có dấu 16-bit \texttt{Q2.14} (1 bit dấu, 1 bit nguyên, 14 bit lẻ, $\texttt{OSCALE} = 2^{14} = 16{.}384$, dải $[-2, +2)$) nhằm mục đích biểu diễn chính xác hai biên $\pm 1{,}0$ (\texttt{0x4000} và \texttt{0xC000}). Bên trong lõi, đường dữ liệu mở rộng thêm $\texttt{GUARD} = 2\text{ bit}$ bảo vệ thành \texttt{Q2.16} cho \texttt{x\_q}/\texttt{y\_q} (18-bit) và \texttt{Q4.16} cho \texttt{t\_q}/\texttt{z\_q} (20-bit).
+
+        \item \textit{Chi tiết quá trình giao dịch đầu tiên của kịch bản S1 ($\phi = -\pi$):}
+        Sau khi nhả \texttt{rst\_n = 1} tại $30\text{ ns}$, các thanh ghi đường dữ liệu vẫn ở trạng thái \texttt{X} do chỉ phần điều khiển được gắn reset. Tại $t = 40\text{ ns}$, hàm \texttt{to\_code(-PI)} trong testbench mã hóa góc $-\pi$ thành số nguyên $\texttt{phi\_in} = \text{round}(-\pi \times 8{.}192) = -25{.}736$ (\texttt{0x9B78}) và kích \texttt{start = 1}. Tại cạnh lên $t = 45\text{ ns}$ (marker xanh 1), lõi chốt \texttt{phi\_q = -25736}, bật \texttt{busy = 1} và lần lượt đi qua $\texttt{ST\_N1} \rightarrow \texttt{ST\_N2} \rightarrow \texttt{ST\_N3}$. Sau khi dịch căn chỉnh $3\text{ bit}$ (\texttt{Q3.13} $\rightarrow$ \texttt{Q4.16}), góc nội bộ đạt $-205{.}888 < -\pi$ ($-205{.}887$) đúng $1\text{ LSB}$ nên khối chuẩn hóa cộng bù $+2\pi$, \texttt{t\_q = 205887} ($+\pi$) ở $65\text{ ns}$. Do $t_q > +\pi/2$, tầng tiền xoay tại \texttt{ST\_N3} nạp sẵn vectơ khởi tạo đã gộp hệ số bù $1/K_{14}$: $(\texttt{x\_q}, \texttt{y\_q}, \texttt{z\_q}) = (0,\, 39{.}797,\, 102{.}943)$ và đặt \texttt{l\_cnt = 0} tại $75\text{ ns}$. Trong $14$ chu kỳ ở \texttt{ST\_RUN} (\texttt{l\_cnt} $= 0\dots 13$), góc dư \texttt{z\_q} dao động hai chiều quanh $0$ với biên độ giảm dần ($102{.}943 \rightarrow 51{.}471 \rightarrow 21{.}085 \rightarrow 5{.}030 \rightarrow -3{.}120 \dots \rightarrow -4 \rightarrow 4$), kéo \texttt{x\_q} hội tụ về $-65{.}536$ ($-1{,}0$ ở \texttt{Q2.16}) và \texttt{y\_q} về $4$. Sau chu kỳ làm tròn \texttt{ST\_RND} ($215\text{ ns}$), FSM vào \texttt{ST\_DONE} ($225$--$235\text{ ns}$): xung \texttt{done = 1} tồn tại đúng $1$ chu kỳ cùng kết quả $\texttt{cos\_out} = \texttt{0xC000}$ ($-16{.}384$) và $\texttt{sin\_out} = \texttt{0x0001}$ ($+1$). Tới cạnh lên $t = 235\text{ ns}$ (marker xanh 2), testbench lấy mẫu thành công \texttt{s\_done = 1} và FSM quay về \texttt{ST\_IDLE} (hạ \texttt{busy = 0}, \texttt{done = 0}, giữ nguyên output), xác nhận độ trễ chính xác $\text{Latency} = 235 - 45 = 190\text{ ns} = 19\text{ clk}$. Ngay sau đó, giao dịch thứ hai (\texttt{phi\_in = -24127}) được bắt đầu ở cạnh lên $t = 245\text{ ns}$ (marker vàng/xanh 3), xác nhận nhịp thông lượng $\text{CPR} = 245 - 45 = 200\text{ ns} = 20\text{ clk/mẫu}$.
+
+        \item \textit{Cơ chế chuyển đổi và đối chiếu hai lớp trên \texttt{Tcl Console}:}
+        Ở testbench, sau khi \texttt{sample()} bắt được \texttt{s\_done = 1} tại cạnh lên $235\text{ ns}$ và đi qua khoảng trễ $\texttt{DLY} = 5\text{ ns}$, đúng tại $t = 240\text{ ns}$ (\texttt{240000 ps} trên \texttt{Tcl Console}), tác vụ \texttt{check()} thực thi liên tiếp hai lớp kiểm tra trên cặp giá trị \texttt{s\_cos = 0xC000}, \texttt{s\_sin = 0x0001}:
+        \begin{itemize}[leftmargin=*, itemsep=1pt]
+            \item \textit{Đối chiếu Golden Model chính xác từng bit:} Hàm \texttt{golden\_calc(-25736)} của testbench tái thực hiện nhanh toàn bộ quy trình như của RTL (dịch trái $3\text{ bit}$, chuẩn hóa modulo $2\pi$, tiền xoay góc phần tư, $14$ vòng dịch-cộng và làm tròn \texttt{(v + 2) >>> 2}) tạo cặp tham chiếu $\{\texttt{c000}, \texttt{0001}\}$ rồi so sánh dạng tuyệt đối 4 trạng thái (\texttt{!==}) với $\{\texttt{s\_cos}, \texttt{s\_sin}\}$, xác nhận dòng log \texttt{PASS [S1] golden match ... cos got=c000 gold=c000 | sin got=0001 gold=0001}.
+            \item \textit{Đối chiếu hàm chuẩn dấu phẩy động:} Testbench quy đổi input thực tế thành góc thực $\texttt{ang} = -25{.}736 / 8{.}192 = -3{,}141602\text{ rad}$ (tách biệt sai số lượng tử đầu vào) và đổi output về số thực $\texttt{gc} = -16{.}384 / 16{.}384 = -1{,}000000$, $\texttt{gs} = 1 / 16{.}384 = 0{,}000061$, sau đó đối chiếu với \texttt{\$cos(ang)} $= -1{,}000000$, \texttt{\$sin(ang)} $= 0{,}000009$ theo đồng thời ngưỡng dung sai $|\texttt{gc}-\texttt{ec}|, |\texttt{gs}-\texttt{es}| \le \mathrm{TOL}$ và đồng nhất thức $|\texttt{gc}^2 + \texttt{gs}^2 - 1| \le \mathrm{TOL\_ID}$, ghi nhận dòng log \texttt{PASS [S1]} thứ hai.
+        \end{itemize}
+    \end{enumerate}
+    
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=\textwidth]{fig7_wave_cordic_pipeline.png}
-    \caption{Dạng sóng mô phỏng Verilator của lõi \texttt{cordic\_pipeline} (kịch bản P1): \texttt{Latency = 19 clk} và thông lượng liên tục \texttt{CPR = 1 clk/mẫu}.}
+    \includegraphics[width=\textwidth]{Picture/7/fig7_2_wave_base_proto.png}
+    \caption{Waveform kiểm chứng giao thức \texttt{cordic\_baseline}: Kịch bản bỏ qua xung \texttt{start} khi đang \texttt{busy}}
+    \label{fig:sec7-wave-base-proto}
+\end{figure}
+
+\item \textbf{Kiểm chứng baseline bỏ qua xung \texttt{start} khi lõi đang \texttt{busy} (kịch bản S7, Hình~\ref{fig:sec7-wave-base-proto}):}
+    Tại cạnh lên $t = 16{,}105\;\mu\text{s}$ (marker~1), \texttt{start = 1} chốt góc đầu vào $\texttt{phi\_in} = 5{.}734$ ($\approx 0{,}700\text{ rad}$) vào \texttt{phi\_q} và bật \texttt{busy = 1}. Khi lõi đang thực thi vòng lặp \texttt{ST\_RUN} (\texttt{l\_cnt = 1}), một xung \texttt{start = 1} thứ hai kèm góc nhiễu $\texttt{phi\_in} = -23{.}757$ ($\approx -2{,}900\text{ rad}$) được kích vào tại cạnh lên \texttt{clk} thời điểm $t = 16{,}155\;\mu\text{s}$ (marker~2). Waveform xác nhận thanh ghi \texttt{phi\_q} giữ nguyên giá trị $5{.}734$ không bị ghi đè, FSM tiếp tục hoàn tất giao dịch ban đầu sau $19$ chu kỳ tại $t = 16{,}295\;\mu\text{s}$ (marker~3) và xuất output $\texttt{cos\_out} = \texttt{0x30f4}$ ($0{,}764893$), $\texttt{sin\_out} = \texttt{0x293a}$ ($0{,}644165$), trùng khớp với golden model trên \texttt{Tcl Console} tại $t = 16{,}300\;\mu\text{s}$ (\texttt{S7 : PASS, 0 errors}) mà không phát sinh giao dịch giả từ góc nhiễu.
+    
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{Picture/7/fig7_2b_wave_base_proto.png}
+    \caption{Waveform kiểm chứng giao thức \texttt{cordic\_baseline}: Kịch bản S8 reset đồng bộ giữa trạng thái \texttt{RUN} và phục hồi giao dịch mới}
+    \label{fig7_2b_wave_base_proto}
+\end{figure}
+
+\item \textbf{Kiểm chứng phục hồi sau reset đồng bộ giữa chừng (kịch bản S8, Hình~\ref{fig7_2b_wave_base_proto}):}
+    Khi lõi đang thực thi phép tính cho góc $\texttt{phi\_in} = 9{.}830$ ($\approx 1{,}200\text{ rad}$) tại trạng thái \texttt{ST\_RUN} (\texttt{l\_cnt = 1}), tín hiệu \texttt{rst\_n} được kéo xuống mức $0$ và lấy mẫu tại cạnh lên $t = 17{,}995\;\mu\text{s}$ (marker~1). Khối điều khiển lập tức đưa FSM về \texttt{ST\_IDLE}, xóa \texttt{busy = 0} và \texttt{done = 0} (các thanh ghi datapath không gắn reset giữ nguyên trạng thái cuối, còn output bảo toàn kết quả cũ $\texttt{cos\_out} = \texttt{0xff5b}$, $\texttt{sin\_out} = \texttt{0xc001}$). Sau khi nhả reset, xung \texttt{start = 1} kích tại $t = 18{,}020\;\mu\text{s}$ (marker~2, lấy mẫu ở cạnh lên $18{,}025\;\mu\text{s}$) với góc $\texttt{phi\_in} = -22{.}118$ ($\approx -2{,}700\text{ rad}$) khởi chạy lại bình thường, hoàn tất sau đúng $19$ chu kỳ tại $t = 18{,}215\;\mu\text{s}$ (marker~3) và xuất output $\texttt{cos\_out} = \texttt{0xc624}$ ($-0{,}904053$), $\texttt{sin\_out} = \texttt{0xe4a6}$ ($-0{,}427368$), trùng khớp với golden model trên \texttt{Tcl Console} (\texttt{S8 : PASS, 0 errors}).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{Picture/7/fig7_3_wave_pipe_fill.png}
+    \caption{Waveform của \texttt{cordic\_pipeline} (kịch bản P1 kèm log \texttt{Tcl Console})}
     \label{fig:sec7-wave-pipe}
 \end{figure}
 
+\item \textbf{Kiểm thử luồng liên tục của \texttt{cordic\_pipeline} (Hình~\ref{fig:sec7-wave-pipe}):}
+
+    Khác với lõi \texttt{cordic\_baseline} chờ từng giao dịch rời rạc, testbench \texttt{tb\_cordic\_sin\_cos\_pipelined.sv} đẩy liên tục mỗi chu kỳ một mẫu vào hàng đợi kỳ vọng FIFO (\texttt{exp\_q}, \texttt{code\_q}; log \texttt{DBG-GOLD SEND}), đồng thời dùng thanh ghi dịch tham chiếu \texttt{vpipe[18:0]} giám sát từng chu kỳ điều kiện $\texttt{valid\_out} \equiv \texttt{vpipe[18]}$ song song với scoreboard tự động lấy mẫu ở mỗi cạnh lên xung nhịp.
+    \begin{itemize}[leftmargin=*, itemsep=1.5pt]
+        \item \textit{Giai đoạn lấp đầy và vết truyền từng tầng ($260$--$445\text{ ns}$):} Trước khi vào P1, output tạm giữ kết quả $\cos(0)=\texttt{0x4000}$, $\sin(0)=\texttt{0x0002}$ từ pha chờ ban đầu (bị loại hợp lệ nhờ $\texttt{valid\_out}=0$). Tại $t = 260\text{ ns}$, P1 bắt đầu nạp dòng mẫu liên tục mỗi chu kỳ; mẫu đầu tiên $\texttt{phi\_in} = \texttt{0x9b78}$ ($-25{.}736 \approx -\pi\text{ rad}$) được chốt vào \texttt{phi\_q} và đẩy bit \texttt{1} đầu tiên vào LSB của \texttt{v\_q} tại cạnh lên $t = 265\text{ ns}$ (marker~1). Dữ liệu của mẫu này tiến đều một tầng mỗi chu kỳ: chuẩn hóa thành $\texttt{t\_q} = 205{.}887$ ($285\text{ ns}$), góc dư thu nhỏ dần qua các tầng xoay ($\texttt{g\_it[0].z\_n} = 51{.}471$ tại $295\text{ ns} \rightarrow \texttt{g\_it[5].z\_n} = -1{.}076$ tại $345\text{ ns} \rightarrow \texttt{g\_it[12].z\_n} = -4$ tại $415\text{ ns}$) đồng bộ với quá trình \texttt{v\_q[18:0]} dịch lấp đầy từ \texttt{00001} $\rightarrow$ \texttt{00003} $\rightarrow \dots \rightarrow$ \texttt{3ffff} $\rightarrow$ \texttt{7ffff}.
+        \item \textit{Xuất kết quả, lấy mẫu ở chu kỳ thứ $19$ và thông lượng $\text{CPR} = 1$ ($445$--$480\text{ ns}$):} Tại cạnh lên $t = 445\text{ ns}$ (marker~2, sau khi đi qua đủ $19$ tầng thanh ghi), $\texttt{v\_q}$ đạt \texttt{0x7ffff}, kéo $\texttt{valid\_out} = 1$ và đưa kết quả mẫu đầu ra cổng $\texttt{cos\_out} = \texttt{0xc000}$, $\texttt{sin\_out} = \texttt{0x0001}$ (dòng log \texttt{DBG t=445.000 ns}). Giá trị này ổn định trọn chu kỳ thứ $19$ để scoreboard chốt lấy mẫu đúng tại cạnh lên $t = 455\text{ ns}$ (marker~3, xác nhận $\text{Latency} = 455 - 265 = 190\text{ ns} = 19\text{ clk}$), ghi nhận đạt cả hai lớp kiểm tra trên \texttt{Tcl Console} (\texttt{PASS} và \texttt{DBG-GOLD CHECK-OK chk=1}) ngay trước khi output chuyển sang mẫu kế tiếp (\texttt{c002/feff}). Từ thời điểm này, mỗi cạnh lên xung nhịp đều cho một cặp kết quả mới hợp lệ (\texttt{c002/feff}, \texttt{c008/fdfb}, \texttt{c012/fcfc}, \dots), khẳng định thông lượng cực đại $\text{CPR} = 1\text{ clk/mẫu}$ (gấp $20\times$ lõi cơ sở).
+    \end{itemize}
+    
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{Picture/7/fig7_4_wave_pipe_wrap.png}
+    \caption{Waveform trường hợp biên chuẩn hóa góc vượt $\pm\pi$ (Wrap) và tiền xoay góc phần tư trên \texttt{cordic\_pipeline}: Wrap âm, kịch bản P2}
+    \label{fig:sec7-wave-wrap}
+\end{figure}
+
+\item \textbf{Trường hợp biên chuẩn hóa góc âm vượt $-\pi$ (Hình~\ref{fig:sec7-wave-wrap}):}
+    Tại cạnh lên $t = 4{,}705\;\mu\text{s}$ (marker~1), lõi chốt góc biên âm $\texttt{phi\_in} = -32{.}604$ (\texttt{0x80a4} $\approx -3{,}979980\text{ rad} < -\pi$). Sau khi dịch căn chỉnh $3\text{ bit}$ thành $\texttt{ang\_q} = -260{.}832$, khối chuẩn hóa chọn hằng số hiệu chỉnh $\texttt{adj\_q} = -411{.}775$ ($-2\pi$) ở $4{,}715\;\mu\text{s}$ và thực hiện phép trừ $\texttt{t\_q} = \texttt{ang\_q} - \texttt{adj\_q} = +150{.}943$ ($\approx +2{,}303\text{ rad} \in [-\pi, +\pi]$) ở $4{,}725\;\mu\text{s}$. Vì $t_q > +\pi/2$ (góc phần tư II), tầng tiền xoay ở $4{,}735\;\mu\text{s}$ nạp vectơ khởi tạo $(0,\, +39{.}797,\, +47{.}999)$. Sau đúng $19$ chu kỳ tại $t = 4{,}895\;\mu\text{s}$ (marker~2), output cho $\texttt{cos\_out} = \texttt{0xd535}$ ($-0{,}668640$) và $\texttt{sin\_out} = \texttt{0x2f97}$ ($+0{,}743591$), khớp sát giá trị chuẩn ($-0{,}668662$ và $+0{,}743566$) và golden model trên \texttt{Tcl Console} (\texttt{DBG-GOLD CHECK-OK chk=401}).
+
+
+\item \textbf{Trường hợp biên chuẩn hóa góc dương vượt $+\pi$ (kịch bản P2, Hình~\ref{fig:sec7-wave-wrap-pos}):}
+    Tại cạnh lên $t = 8{,}675\;\mu\text{s}$ (marker~1), lõi chốt mẫu cuối của P2 với góc biên dương $\texttt{phi\_in} = +32{.}604$ ($\approx +3{,}979980\text{ rad} > +\pi$). Sau khi dịch căn chỉnh $3\text{ bit}$ thành $\texttt{ang\_q} = +260{.}832$, khối chuẩn hóa chọn hằng số hiệu chỉnh $\texttt{adj\_q} = +411{.}775$ ($+2\pi$) ở $8{,}685\;\mu\text{s}$ và trừ ra góc rút gọn $\texttt{t\_q} = -150{.}943$ ($\approx -2{,}303\text{ rad} \in [-\pi, +\pi]$) ở $8{,}695\;\mu\text{s}$. Vì $t_q < -\pi/2$ (góc phần tư~III), tầng tiền xoay ở $8{,}705\;\mu\text{s}$ nạp vectơ khởi tạo $(0,\, -39{.}797,\, -47{.}999)$. Đúng sau $19$ chu kỳ tại $t = 8{,}865\;\mu\text{s}$ (marker~2), lõi xuất $\texttt{cos\_out} = \texttt{0xd535}$ ($-0{,}668640$) và $\texttt{sin\_out} = \texttt{0xd069}$ ($-0{,}743591$), khớp với golden model (\texttt{DBG-GOLD CHECK-OK chk=798}) đồng thời thể hiện tính đối xứng lượng giác so với trường hợp Wrap âm tại $-3{,}979980\text{ rad}$ ($\cos$ trùng khớp \texttt{0xd535}, $\sin$ đối dấu \texttt{0x2f97}/\texttt{0xd069}).
+    
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{Picture/7/fig7_4a_wave_pipe_wrap_pos.png}
+    \caption{Waveform trường hợp biên chuẩn hóa góc dương vượt $+\pi$ (Wrap dương, kịch bản P2)}
+    \label{fig:sec7-wave-wrap-pos}
+\end{figure}
+
+\item \textbf{Kiểm chứng truyền khe trống dữ liệu (\textit{bubble}, kịch bản P6, Hình~\ref{fig:sec7-wave-pipe-bubble}):}
+    Tại cạnh lên $t = 12{,}225\;\mu\text{s}$ (marker~1), lõi chốt mẫu $\texttt{phi\_in} = 12{.}246$ ($\approx 1{,}495\text{ rad}$), tiếp theo là khe trống $2$ chu kỳ ($\texttt{valid\_in} = 0$ tại $12{,}235$ và $12{,}245\;\mu\text{s}$) trước khi chốt mẫu kế tiếp $\texttt{phi\_in} = -19{.}362$ ($\approx -2{,}364\text{ rad}$) tại $t = 12{,}255\;\mu\text{s}$ (marker~2). Thanh ghi dịch \texttt{v\_q[18:0]} bảo toàn hai bit \texttt{0} dọc theo toàn bộ $19$ tầng: kết quả mẫu đầu tiên ($\texttt{cos\_out} = \texttt{0x04dc}$, $\texttt{sin\_out} = \texttt{0x3fd1}$) được lấy mẫu tại $t = 12{,}415\;\mu\text{s}$ (marker~3, $\text{Latency} = 190\text{ ns}$), theo sau bởi đúng $2$ chu kỳ $\texttt{valid\_out} = 0$ ($12{,}415$--$12{,}435\;\mu\text{s}$) rồi mới xuất mẫu tiếp theo ($\texttt{cos\_out} = \texttt{0xd26a}$, $\texttt{sin\_out} = \texttt{0xd315}$) tại $t = 12{,}445\;\mu\text{s}$ (marker~4). Khung \texttt{Tcl Console} xác nhận scoreboard bỏ qua $2$ chu kỳ trống và ghi nhận liên tiếp hai mẫu hợp lệ \texttt{chk=899} và \texttt{chk=900} khớp với golden model.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{Picture/7/fig7_5a_wave_pipe_bubble.png}
+    \caption{Waveform kiểm chứng truyền khe trống dữ liệu (\textit{bubble}) trên \texttt{cordic\_pipeline} (kịch bản P6)}
+    \label{fig:sec7-wave-pipe-bubble}
+\end{figure}
+
+\item \textbf{Kiểm chứng reset xóa ống dẫn giữa dòng (\textit{flush}) và phục hồi (kịch bản P8, Hình~\ref{fig:sec7-wave-pipe-reset}):}
+    Khi ống dẫn đang chứa đầy dữ liệu ($\texttt{v\_q} = \texttt{0x7ffff}$), tín hiệu \texttt{rst\_n} được kéo xuống mức $0$ trong $3$ chu kỳ từ $19{,}820\;\mu\text{s}$. Do sử dụng reset đồng bộ, \texttt{valid\_out} vẫn giữ mức $1$ cho tới cạnh lên $t = 19{,}825\;\mu\text{s}$ (marker~1), rồi toàn bộ \texttt{v\_q} lập tức bị xóa về \texttt{0x00000} và \texttt{valid\_out} hạ về $0$. Vì các thanh ghi đường dữ liệu chạy tự do không gắn reset, $18$ mẫu đang nằm trong ống dẫn vẫn tiếp tục dịch ra \texttt{cos\_out}/\texttt{sin\_out} trong khoảng $19{,}825$--$19{,}995\;\mu\text{s}$ nhưng bị che hoàn toàn nhờ $\texttt{valid\_out} = 0$, đảm bảo không phát sinh mẫu hợp lệ giả trên \texttt{Tcl Console} (sau \texttt{chk=1131} tại $19{,}815\;\mu\text{s}$ không có bất kỳ lần kiểm tra nào trong suốt pha chờ). Sau khi nhả reset và kết thúc khoảng nghỉ, $5$ mẫu mới ($\phi = -1{,}0\text{ rad}$ đến $-3{,}8\text{ rad}$) được nạp liên tục bắt đầu từ mẫu $\texttt{phi\_in} = -8{.}192$ tại cạnh lên $t = 20{,}075\;\mu\text{s}$ (marker~2, $\texttt{v\_q} = \texttt{0x00001}$). Sau đúng $19$ chu kỳ tại $t = 20{,}265\;\mu\text{s}$ (marker~3), hệ thống phục hồi, xuất chính xác $\texttt{cos\_out} = \texttt{0x2293}$ ($0{,}540222$), $\texttt{sin\_out} = \texttt{0xca25}$ ($-0{,}841492$) và pass $5$ lượt đối chiếu golden model (\texttt{chk=1132..1136}).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{Picture/7/fig7_5b_wave_pipe_reset.png}
+    \caption{Waveform kiểm chứng reset xóa ống dẫn (\textit{flush}) giữa dòng và phục hồi trên \texttt{cordic\_pipeline} (kịch bản P8)}
+    \label{fig:sec7-wave-pipe-reset}
+\end{figure}
+
+\end{itemize}
+
+% ------------------------------------------------------------------------------
+\subsection{Các đặc tính hành vi thực tế ghi nhận từ kiểm chứng}
+\label{subsec:sec7-notes}
+% ------------------------------------------------------------------------------
+
+Quá trình kiểm chứng các trường hợp biên chỉ ra bốn đặc tính vận hành cố hữu của hai lõi CORDIC thuần (không phải lỗi thiết kế) được thể hiện trực tiếp trên waveform và cần lưu ý khi thiết kế khối tích hợp Wrapper ở Chương~10:
+
 \begin{itemize}[leftmargin=*, itemsep=2pt]
-    \item \textbf{Trên dạng sóng \texttt{cordic\_baseline} (Hình~\ref{fig:sec7-wave-base}):} Sau khi nhả \texttt{rst\_n}, xung \texttt{start = 1} tại $t = 35\text{ ns}$ chốt góc \texttt{0x9B78} ($-\pi$) và đẩy FSM tuần tự qua \texttt{ST\_N1} $\rightarrow$ \texttt{ST\_N2} $\rightarrow$ \texttt{ST\_N3}, rồi giữ tại \texttt{ST\_RUN} trong 14 chu kỳ (\texttt{dut.l\_cnt} đếm từ $0$ đến $13$), làm tròn ở \texttt{ST\_RND} và bật xung \texttt{done = 1} đúng tại $t = 225\text{ ns}$ ($\text{Latency} = 19\text{ clk}$), xuất $\cos = \texttt{0xC000}$ ($-1{,}0$) và $\sin = \texttt{0x0001}$. Phép tính thứ hai chỉ được kích hoạt sau khi về \texttt{ST\_IDLE}, tạo nhịp $\text{CPR} = 20\text{ chu kỳ/mẫu}$.
-    \item \textbf{Trên dạng sóng \texttt{cordic\_pipeline} (Hình~\ref{fig:sec7-wave-pipe}):} Tín hiệu \texttt{valid\_in} giữ mức cao liên tục với góc mới nạp vào \texttt{phi\_in} ở mỗi cạnh xung nhịp (\texttt{9B78}, \texttt{9BF9}, \texttt{9C7A}, \dots). Sau đúng $19$ chu kỳ ($t = 255 \rightarrow 445\text{ ns}$), \texttt{valid\_out} lên mức \texttt{1} và duy trì liên tục, xuất mỗi chu kỳ một cặp kết quả mới ($\cos = \texttt{C000}, \texttt{C002}, \dots$), đạt thông lượng gấp $20\times$ so với \texttt{cordic\_baseline}.
+    \item \textbf{Output có thể vượt biên $\pm 1{,}0$ đúng $1\text{ LSB}$:} Mã đầu vào $+25{.}736$ ($\approx +\pi$) cho $\texttt{cos\_out} = \texttt{0xbfff}$ ($-16{.}385 = -1{,}00006$, quan sát thấy ở đầu Hình~\ref{fig:sec7-wave-wrap}), trong khi mã đối xứng $-25{.}736$ cho $\texttt{0xc000}$ ($-16{.}384 = -1{,}00000$, Hình~\ref{fig:sec7-wave-base}). Định dạng \texttt{Q2.14} có dải $[-2, +2)$ nên không xảy ra tràn số hay cần mạch bão hòa bên trong lõi, song khối phía sau không được giả định $|\text{out}| \le 16{.}384$.
+    \item \textbf{Sai số dư $\approx 2\text{ LSB}$ tại góc $0$ và $\pm\pi/2$:} Chẳng hạn tại $\phi = 0$, output cho $\texttt{cos\_out} = \texttt{0x4000}$ và $\texttt{sin\_out} = \texttt{0x0002}$ ($+2\text{ LSB} \approx 1{,}22 \times 10^{-4}$, quan sát thấy ở đầu Hình~\ref{fig:sec7-wave-pipe}). Đây là phần dư tất yếu của góc xoay nhỏ nhất sau $14$ vòng lặp ($\arctan(2^{-13}) \approx 2\text{ LSB}$ \texttt{Q2.14}) và vẫn đảm bảo sai số bé hơn sai số cực đại toàn miền $3{,}5\text{ LSB}$ của thiết kế 14 vòng lặp.
+    \item \textbf{Trạng thái \texttt{X} trước kết quả đầu tiên:} Nhằm tối ưu tài nguyên định tuyến, chỉ các thanh ghi điều khiển (\texttt{state}, \texttt{busy}, \texttt{done}, \texttt{v\_q}) được gắn reset đồng bộ; thanh ghi datapath chạy tự do nên output mang trạng thái \texttt{X} trước mẫu hợp lệ đầu tiên (Hình~\ref{fig:sec7-wave-base}) và bắt buộc phải lấy mẫu kèm điều kiện \texttt{done = 1} hoặc \texttt{valid\_out = 1}.
+    \item \textbf{Không có back-pressure và hành vi reset đồng bộ của pipeline:} Lõi \texttt{cordic\_pipeline} nhận mẫu mỗi chu kỳ không dừng (\textit{stall}). Khi kéo \texttt{rst\_n = 0} giữa dòng, do reset đồng bộ tác động tại cạnh lên kế tiếp và \texttt{valid\_out} xuất từ thanh ghi \texttt{v\_q[18]}, tín hiệu \texttt{valid\_out} vẫn giữ mức $1$ cho tới cạnh lên lấy mẫu reset đầu tiên (Hình~\ref{fig:sec7-wave-pipe-reset}); sau cạnh này \texttt{v\_q} bị xóa sạch về $0$ nhưng các mẫu đang xử lý dở vẫn tiếp tục dịch ra datapath. Do đó, khối bao ngoài cần bỏ qua \texttt{valid\_out} trong chu kỳ kích reset và trang bị bộ đệm/FIFO nếu ngoại vi đích có băng thông thấp hơn.
 \end{itemize}

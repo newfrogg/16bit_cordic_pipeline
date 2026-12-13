@@ -1,87 +1,235 @@
 % ==============================================================================
-% Chương 9: Đánh giá độ chính xác (Accuracy Evaluation - Pipeline Version)
-% Phạm vi: Đánh giá độ chính xác số học của phiên bản cordic_pipeline
+% Chương 10: Tổng hợp và triển khai trên FPGA (Top FPGA Wrapper Implementation)
+% Phạm vi: Summary kết quả Implementation & Bitstream của Top FPGA Wrapper (top_wrap)
 % ==============================================================================
 
-\noindent\textbf{Phạm vi đánh giá:} Chương này đánh giá độ chính xác số học của \textbf{phiên bản đường ống \texttt{cordic\_pipeline}} (\texttt{W16\_F14\_AF13\_PI2\_IT14\_PS1\_G2}, ngõ ra 16-bit \texttt{Q2.14}) so với chuẩn dấu phẩy động IEEE-754 trên toàn dải góc \texttt{Q3.13}, đồng thời đối chứng chéo với mô phỏng RTL Verilator (\texttt{tb\_cordic\_compare}, \texttt{tb\_cordic\_pipeline}). Do \texttt{cordic\_baseline} dùng chung hoàn toàn chuẩn số học và làm tròn, hai lõi đạt độ chính xác khớp \textit{bit-exact} 100\%; phần kiểm chứng thực tế trên bo mạch Nexys A7-100T được trình bày tại Mục~\ref{sec:fpga-exp}.
+\noindent\textbf{Phạm vi triển khai:} Sau khi đã đánh giá so sánh hai lõi thuần ở chế độ OOC (Mục~\ref{sec:ppa-eval}) và độ chính xác số học của phiên bản \texttt{pipeline} (Mục~\ref{sec:acc-eval}), chương này tóm tắt kiến trúc, quy trình tổng hợp, triển khai (\textit{Implementation}) và xuất tệp cấu hình \textit{bitstream} cho hệ thống hoàn chỉnh \textbf{Top FPGA Wrapper} (\texttt{top\_wrap}: mô-đun đỉnh \texttt{cordic\_top\_nexys7}) trên bo mạch Digilent Nexys A7-100T (\texttt{Artix-7 XC7A100T-1CSG324C}, Vivado 2023.2, xung nhịp $100\text{ MHz}$).
 
-% ------------------------------------------------------------------------------
-\subsection{Phương pháp đánh giá và định nghĩa các chỉ số sai số}
-\label{subsec:sec10-methodology}
-% ------------------------------------------------------------------------------
+\subsection{Kiến trúc Datapath và Máy trạng thái Top FPGA Wrapper}\label{subsec:sec8-datapath}
 
-Phép đo thực hiện quét vét cạn toàn bộ $M = 51{.}471$ mã góc hợp lệ $\theta_k = \text{code}_k \cdot 2^{-13}$ trên $[-\pi, +\pi]$ (định dạng \texttt{Q3.13}) và đối chiếu với chuẩn vàng \texttt{math.sin}/\texttt{math.cos} (IEEE-754). Ngõ ra \texttt{Q2.14} có độ phân giải $1\,\mathrm{LSB} = 2^{-14} \approx 6{,}1035 \times 10^{-5}$ và dải biên độ $\mathrm{range\_span} = 2{,}0$. Với $y_{\mathrm{approx}}(\theta_k)$ là kết quả của \texttt{cordic\_pipeline} và $y_{\mathrm{exact}}(\theta_k)$ là giá trị chuẩn, năm chỉ số sai số và số bit hiệu dụng (\texttt{eff\_bits}) được định nghĩa như sau:
-\begin{align}
-    \mathrm{ED}(\theta_k) &= \left|\, y_{\mathrm{approx}}(\theta_k) - y_{\mathrm{exact}}(\theta_k) \,\right|, &
-    \mathrm{WCE} &= \max_{1 \le k \le M} \mathrm{ED}(\theta_k), \label{eq:sec10-ed-wce} \\
-    \mathrm{MED} &= \frac{1}{M} \sum_{k=1}^{M} \mathrm{ED}(\theta_k), &
-    \mathrm{NMED} &= \frac{\mathrm{MED}}{2{,}0}, \label{eq:sec10-med-nmed} \\
-    \mathrm{MRED} &= \frac{1}{M_{\mathrm{nz}}} \sum_{|y_{\mathrm{exact}}(\theta_k)| > 10^{-4}} \frac{\mathrm{ED}(\theta_k)}{\left|\, y_{\mathrm{exact}}(\theta_k) \,\right|}, &
-    \mathrm{eff\_bits} &= -\log_2(\mathrm{WCE}), \label{eq:sec10-mred-enob}
-\end{align}
-trong đó ngưỡng $\varepsilon_{\mathrm{guard}} = 10^{-4}$ loại trừ các điểm tiệm cận $0$ khi tính $\mathrm{MRED}$ ($M_{\mathrm{nz}} = 51{.}470$ cho $\sin$ và $51{.}469$ cho $\cos$).
+Thiết kế đỉnh \texttt{cordic\_top\_nexys7} chuyển dịch từ cấu trúc điều khiển dùng vi xử lý mềm (như MicroBlaze kết nối bus AXI tổng quát) sang một \textbf{luồng xử lý tuyến tính thuần phần cứng} tối ưu riêng cho bài toán đồng xử lý lượng giác: hợp nhất trực tiếp IP \texttt{axi\_uartlite\_0} ($115{.}200\text{ bps}$, \texttt{8N1}, xung nhịp $100\text{ MHz}$), bộ điều khiển \textbf{AXI4-Lite Master FSM} 6 trạng thái và lõi đường ống 19 chu kỳ \texttt{cordic\_pipeline}. Kiến trúc tổng thể và sơ đồ máy trạng thái được minh họa tại Hình~\ref{fig:sec8-datapath} và Hình~\ref{fig:sec8-fsm}; thông số tổng hợp tóm tắt được trình bày trong Bảng~\ref{tab:sec8-env-xdc}.
 
-% ------------------------------------------------------------------------------
-\subsection{Hội tụ sai số, Đánh đổi Pareto và Đối chứng RTL}
-\label{subsec:sec10-convergence}
-% ------------------------------------------------------------------------------
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{fig8_top_datapath.png}
+    \caption{Sơ đồ Datapath chi tiết của Top FPGA Wrapper (\texttt{cordic\_top\_nexys7}) theo cấu trúc mã nguồn RTL.}
+    \label{fig:sec8-datapath}
+\end{figure}
 
-Bảng~\ref{tab:sec10-guard-sweep}, Bảng~\ref{tab:sec10-summary-verify} và biểu đồ Hình~\ref{fig:sec10-acc-pareto} tổng hợp quy luật hội tụ sai số theo \texttt{ITERATIONS} và \texttt{GUARD}, quỹ đạo đánh đổi Pareto với tài nguyên LUT OOC, cùng kết quả đối chứng chéo trên mô phỏng Verilator.
+Kiến trúc Top FPGA Wrapper được tổ chức thành năm cơ chế chức năng tách biệt rõ ràng giữa đường điều khiển, đệm khung giao tiếp và đường tính toán:
+
+\begin{enumerate}[leftmargin=*, itemsep=4pt]
+    \item \textbf{Luồng dữ liệu tuyến tính thẳng (\textit{Straight-Through Flow}) thay cho hệ thống vi xử lý mềm}
+    \begin{itemize}[leftmargin=14pt, itemsep=1.5pt]
+        \item \textit{Cơ chế hoạt động:} Dữ liệu đi một chiều liên tục từ ngoài chip qua các khối chuyên dụng: \texttt{uart\_rx\_i} $\rightarrow$ \texttt{u\_axi\_uartlite (RX\_FIFO)} $\rightarrow$ \texttt{RX 3B Frame Parser} $\rightarrow$ \texttt{u\_cordic\_core (19 chu kỳ)} $\rightarrow$ \texttt{TX 4B Packet Shifter} $\rightarrow$ \texttt{u\_axi\_uartlite (TX\_FIFO)} $\rightarrow$ \texttt{uart\_tx\_o}.
+        \item \textit{Lý do thiết kế:} Dùng vi xử lý mềm để đọc/ghi thanh ghi UART gây tiêu tốn hàng nghìn LUT/BRAM và tạo độ trễ ngắt phần mềm khó kiểm soát. Luồng phần cứng khép kín giúp loại bỏ hoàn toàn CPU phụ trợ, giữ tài nguyên phần giao tiếp ở mức $106\text{ LUT}$ ($91\text{ LUT}$ IP UART + $15\text{ LUT}$ Wrapper) và bảo đảm độ trễ lõi cố định $190\text{ ns}$ tại $100\text{ MHz}$.
+    \end{itemize}
+
+    \item \textbf{Bộ đồng bộ đặt lại 2 tầng thanh ghi (\textit{2-FF Reset Synchronizer})}
+    \begin{itemize}[leftmargin=14pt, itemsep=1.5pt]
+        \item \textit{Cơ chế hoạt động:} Nút nhấn cơ học \texttt{rst\_ni} (\texttt{CPU\_RESETN}, mức thấp) đưa qua chuỗi 2 thanh ghi \texttt{rst\_sync\_q[1:0]} gắn thuộc tính \texttt{(* ASYNC\_REG = "TRUE" *)} với nguyên lý kích hoạt bất đồng bộ (\texttt{negedge rst\_ni}) nhưng nhả reset đồng bộ theo \texttt{posedge clk\_i} để tạo \texttt{rst\_sync\_n} cấp chung cho FSM, IP UART và lõi \texttt{cordic\_pipeline}.
+        \item \textit{Lý do thiết kế:} Đồng bộ 2-FF triệt tiêu rủi ro siêu ổn định (\textit{metastability}) và tránh lệch thời gian nhả reset giữa 19 tầng pipeline và máy trạng thái AXI4-Lite.
+    \end{itemize}
+
+    \item \textbf{Máy trạng thái AXI4-Lite Master 6 trạng thái với cơ chế ưu tiên thu (\texttt{RX > TX})}
+    \begin{itemize}[leftmargin=14pt, itemsep=1.5pt]
+        \item \textit{Cơ chế hoạt động:} Máy trạng thái \texttt{state\_q[2:0]} (Hình~\ref{fig:sec8-fsm}) quay vòng từ \texttt{StIdle} sang \texttt{StWaitStat} để đọc thanh ghi \texttt{STAT\_REG (0x8)}. Tại đây, FSM luôn xét \textbf{Ưu tiên 1} nếu cờ thu hợp lệ (\texttt{axi\_rdata[0] == 1}) để chuyển sang nhánh đọc 1 byte (\texttt{StReadRx} $\rightarrow$ \texttt{StWaitRx}); chỉ khi đường thu rỗi, mạch mới xét \textbf{Ưu tiên 2} (\texttt{tx\_req\_q \&\& !axi\_rdata[3]}) để chuyển sang nhánh phát 1 byte (\texttt{StWriteTx} $\rightarrow$ \texttt{StWaitTx}).
+        \item \textit{Lý do thiết kế:} FIFO của \texttt{axi\_uartlite\_0} chỉ sâu $16\text{ byte}$; kiểm tra \texttt{STAT\_REG} từng byte với ưu tiên \texttt{RX > TX} ngăn tràn \texttt{RX\_FIFO} khi Host PC gửi liên tục ở chế độ AUTO.
+    \end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{fig8_top_fsm.png}
+    \caption{Sơ đồ chuyển trạng thái của máy trạng thái \textbf{AXI4-Lite Master FSM} (6 trạng thái) trong \texttt{cordic\_top\_nexys7}.}
+    \label{fig:sec8-fsm}
+\end{figure}
+
+    \item \textbf{Bộ tách khung lệnh 3 byte (\texttt{rx\_frame\_q}) và thanh ghi dịch phát 4 byte (\texttt{tx\_shift\_q})}
+    \begin{itemize}[leftmargin=14pt, itemsep=1.5pt]
+        \item \textit{Cơ chế hoạt động:} Khối thu đếm \texttt{rx\_byte\_cnt\_q[1:0]} và dịch từng byte vào \texttt{rx\_frame\_q[15:0]}. Khi đủ 3 byte, mã \texttt{CmdCalc (0x01)} chốt góc \texttt{Q3.13} vào \texttt{uart\_phi\_q} và phát xung \texttt{uart\_start\_q = 1}; mã \texttt{CmdNop (0x00)} xóa cờ \texttt{done\_flag\_q}; mã lạ bị bỏ qua an toàn. Ở chiều phát, khi \texttt{cordic\_valid\_out = 1}, mạch chốt \texttt{tx\_shift\_d = \{cordic\_cos\_out, cordic\_sin\_out\}} và đẩy tuần tự 4 byte qua \texttt{TX\_FIFO}.
+        \item \textit{Lý do thiết kế:} Đóng khung gọn \texttt{3B Downlink / 4B Uplink} và chốt độc lập \texttt{tx\_shift\_q} bảo đảm không bao giờ bỏ lỡ xung \texttt{cordic\_valid\_out} 1 chu kỳ từ lõi đường ống.
+    \end{itemize}
+
+    \item \textbf{Lõi đường ống \texttt{u\_cordic\_core} và phân lập hiển thị \texttt{led\_o[2:0]}}
+    \begin{itemize}[leftmargin=14pt, itemsep=1.5pt]
+        \item \textit{Cơ chế hoạt động:} \texttt{u\_cordic\_core} (\texttt{cordic\_pipeline}) thực thi chuẩn hóa góc, tiền xoay và 14 tầng vi xoay trong $19$ chu kỳ, xuất \texttt{Q2.14}. Ba đèn LED nối trực tiếp các cờ trạng thái: \texttt{led\_o[0] = tx\_req\_q} (bận phát TX), \texttt{led\_o[1] = done\_flag\_q} (đã tính xong/Done) và \texttt{led\_o[2] = uart\_irq} (hoạt động ngắt UART).
+    \end{itemize}
+\end{enumerate}
 
 \begin{table}[htbp]
-    \centering
-    \caption{Ảnh hưởng của \texttt{ITERATIONS} và số bit bảo vệ \texttt{GUARD} lên sai số gộp hai kênh ($51{.}471$ điểm \texttt{Q3.13}, $1\,\mathrm{LSB} = 2^{-14}$).}
-    \label{tab:sec10-guard-sweep}
-    \small
-    \setlength{\tabcolsep}{4pt}
-    \begin{tabularx}{\textwidth}{|c|*{9}{>{\centering\arraybackslash}X|}}
-        \hline
-        \multirow{2}{*}{\textbf{ITER}} & \multicolumn{3}{c|}{\textbf{GUARD = 0}} & \multicolumn{3}{c|}{\textbf{GUARD = 2 (Chọn)}} & \multicolumn{3}{c|}{\textbf{GUARD = 4}} \\
-        \cline{2-10}
-        & \tcell{\textbf{WCE}\\\textbf{(LSB)}} & \tcell{\textbf{MED}\\\textbf{(LSB)}} & \tcell{\textbf{eff}\\\textbf{(bit)}} & \tcell{\textbf{WCE}\\\textbf{(LSB)}} & \tcell{\textbf{MED}\\\textbf{(LSB)}} & \tcell{\textbf{eff}\\\textbf{(bit)}} & \tcell{\textbf{WCE}\\\textbf{(LSB)}} & \tcell{\textbf{MED}\\\textbf{(LSB)}} & \tcell{\textbf{eff}\\\textbf{(bit)}} \\
-        \hline
-        6  & 514,06 & 162,06 & 4,99  & 511,15 & 162,03 & 5,00  & 511,15 & 162,04 & 5,00  \\ \hline
-        8  & 130,11 & 40,44  & 6,98  & 128,08 & 40,42  & 7,00  & 127,43 & 40,42  & 7,01  \\ \hline
-        10 & 36,11  & 10,27  & 8,83  & 32,67  & 10,17  & 8,97  & 31,79  & 10,16  & 9,01  \\ \hline
-        12 & 14,11  & 2,98   & 10,18 & 9,19   & 2,60   & 10,80 & 8,35   & 2,56   & 10,94 \\ \hline
-        \textbf{14*} & 10,11 & 1,76 & 10,66 & \textbf{3,55} & \textbf{0,79} & \textbf{12,17} & 2,62 & 0,70 & 12,61 \\ \hline
-        16 & 10,11  & 1,70   & 10,66 & 3,08   & 0,48   & 12,38 & 1,34   & 0,30   & 13,58 \\
-        \hline
-    \end{tabularx}
-    \vspace{2pt}
-    {\footnotesize \textit{Ghi chú}: Dấu \textbf{*} là cấu hình triển khai chuẩn (\texttt{ITERATIONS = 14, GUARD = 2}).}
+\centering
+\caption{Cấu hình tóm tắt Top FPGA Wrapper (\texttt{top\_wrap}) và ràng buộc trong \texttt{nexys\_a7\_cordic.xdc}.}
+\label{tab:sec8-env-xdc}
+\small
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\begin{tabularx}{\textwidth}{|l|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Hạng mục} & \multicolumn{1}{c|}{\textbf{Thông số cấu hình}} \\
+\hline
+Nền tảng \& Công cụ & Nexys A7-100T (\texttt{xc7a100tcsg324-1}), Vivado 2023.2 \\ \hline
+Mô-đun đỉnh \& Lõi & \texttt{cordic\_top\_nexys7} tích hợp \texttt{cordic\_pipeline} và \texttt{axi\_uartlite\_0} ($115{.}200\text{ bps}$, \texttt{8N1}) \\ \hline
+Tham số lõi CORDIC & \texttt{WIDTH = 16}, \texttt{FRAC = 14} (\texttt{Q2.14}), \texttt{ANG\_FRAC = 13}, \texttt{PHI\_INT = 2} (\texttt{Q3.13}), \texttt{ITERATIONS = 14}, \texttt{PIPE\_STEP = 1}, \texttt{GUARD = 2}, độ trễ 19 chu kỳ \\ \hline
+Ràng buộc xung nhịp & \texttt{sys\_clk\_pin} tại chân \texttt{E3}, $T_{\text{clk}} = 10{,}000\text{ ns}$ ($100\text{ MHz}$) \\ \hline
+7 chân I/O (\texttt{LVCMOS33}) & \texttt{clk\_i} (\texttt{E3}), \texttt{rst\_ni} (\texttt{C12}), \texttt{uart\_rx\_i} (\texttt{C4}), \texttt{uart\_tx\_o} (\texttt{D4}), \texttt{led\_o[2:0]} (\texttt{J13}, \texttt{K15}, \texttt{H17}) \\
+\hline
+\end{tabularx}
 \end{table}
 
+Giao diện cổng vào/ra của mô-đun đỉnh \texttt{cordic\_top\_nexys7} và các ràng buộc chân cắm vật lý trong \texttt{nexys\_a7\_cordic.xdc} được trích tại Listing~\ref{lst:sec8-top-iface} và Listing~\ref{lst:sec8-top-xdc} (toàn bộ mã nguồn được đặt ở phần \textbf{Phụ lục A.1--A.5}):
+
+\lstinputlisting[
+  style=academic,
+  language=Verilog,
+  linerange={21-39},
+  firstnumber=21,
+  caption={Khai báo tham số và giao diện cổng của mô-đun đỉnh \texttt{cordic\_top\_nexys7}.},
+  label={lst:sec8-top-iface}
+]{cordic/rtl/top/cordic_top_nexys7.sv}
+
+\lstinputlisting[
+  style=academic,
+  caption={Ràng buộc chân I/O và xung nhịp hệ thống trong \texttt{nexys\_a7\_cordic.xdc}.},
+  label={lst:sec8-top-xdc}
+]{cordic/xdc/nexys_a7_cordic.xdc}
+
+\subsection{Luồng thực thi giao tiếp FPGA $\leftrightarrow$ Host PC trong quá trình Demo}\label{subsec:sec8-demo-flow}
+
+Khi trình diễn thực tế, kịch bản \texttt{demo\_cordic\_uart.py} trên Host PC giao tiếp với \texttt{top\_wrap} qua cầu USB-UART (\texttt{axi\_uartlite\_0}) ở tốc độ $115{.}200\text{ bps}$, chuẩn khung \texttt{8N1} ($1\text{ bit Start} + 8\text{ bit Data LSB-first} + 1\text{ bit Stop} = 10\text{ bit/byte}$, tương ứng $\approx 86{,}8\,\mu\text{s/byte}$). Toàn bộ dữ liệu trao đổi được đóng gói nhị phân theo thứ tự \textbf{Big-Endian (MSB-first)} gồm \textbf{Downlink 3 byte} và \textbf{Uplink 4 byte} như Bảng~\ref{tab:sec8-uart-frame} và Hình~\ref{fig:sec8-demo-flow}.
+
 \begin{table}[htbp]
+\centering
+\caption{Cấu trúc khung gói tin UART hai chiều giữa Host PC và Top FPGA Wrapper (\texttt{Big-Endian}).}
+\label{tab:sec8-uart-frame}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\begin{tabularx}{\textwidth}{|l|c|c|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Chiều truyền} & \textbf{Byte} & \textbf{Trường dữ liệu} & \multicolumn{1}{c|}{\textbf{Ý nghĩa \& Mã hóa}} \\
+\hline
+\multirow{3}{*}{\tcell[l]{\textbf{Downlink (3B)}\\PC $\rightarrow$ FPGA\\(\texttt{struct.pack(">Bh")})}}
+ & Byte 0 & \texttt{CMD[7:0]} & \texttt{0x01} (\texttt{CmdCalc}: tính \& trả 4B); \texttt{0x00} (\texttt{CmdNop}: xóa LED Done); mã khác bị bỏ qua. \\ \cline{2-4}
+ & Byte 1 & \texttt{Angle\_H} (\texttt{[15:8]}) & Byte cao của góc pha \texttt{Q3.13} có dấu ($\text{code} = \text{round}(\theta \cdot 2^{13})$). \\ \cline{2-4}
+ & Byte 2 & \texttt{Angle\_L} (\texttt{[7:0]}) & Byte thấp của góc pha \texttt{Q3.13}; đủ 3B sẽ kích xung \texttt{uart\_start\_q = 1}. \\
+\hline
+\multirow{4}{*}{\tcell[l]{\textbf{Uplink (4B)}\\FPGA $\rightarrow$ PC\\(\texttt{struct.unpack(">hh")})}}
+ & Byte 0 & \texttt{Cos\_H} (\texttt{[15:8]}) & Byte cao của $\cos(\theta)$ định dạng \texttt{Q2.14} ($\text{scale} = 2^{14}$). \\ \cline{2-4}
+ & Byte 1 & \texttt{Cos\_L} (\texttt{[7:0]}) & Byte thấp của $\cos(\theta)$ định dạng \texttt{Q2.14}. \\ \cline{2-4}
+ & Byte 2 & \texttt{Sin\_H} (\texttt{[15:8]}) & Byte cao của $\sin(\theta)$ định dạng \texttt{Q2.14}. \\ \cline{2-4}
+ & Byte 3 & \texttt{Sin\_L} (\texttt{[7:0]}) & Byte thấp của $\sin(\theta)$ định dạng \texttt{Q2.14}. \\
+\hline
+\end{tabularx}
+\end{table}
+
+Cơ chế thu, giải mã và phát trả gói tin trên phần cứng \texttt{cordic\_top\_nexys7} diễn ra tuần tự như sau:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Chiều Downlink (Ghép khung 3 byte):} Mỗi khi \texttt{STAT\_REG[0] == 1} (\texttt{RX\_FIFO} có dữ liệu), FSM đọc từng byte đẩy dịch trái vào thanh ghi \texttt{rx\_frame\_q[15:0]} theo bộ đếm \texttt{rx\_byte\_cnt\_q} ($0 \rightarrow 1 \rightarrow 2$). Ngay tại byte thứ 3, mã lệnh \texttt{rx\_frame\_q[15:8]} được kiểm tra: nếu là \texttt{CmdCalc (0x01)}, giá trị 16-bit \texttt{rx\_frame\_d} được chốt vào \texttt{uart\_phi\_q} kèm xung 1 chu kỳ \texttt{uart\_start\_q = 1} đưa vào lõi \texttt{u\_cordic\_core}; nếu là \texttt{CmdNop (0x00)}, mạch xóa \texttt{done\_flag\_q} và không phát TX.
+    \item \textbf{Chiều Uplink (Đẩy gói 4 byte):} Sau đúng $19$ chu kỳ ($190\text{ ns}$), khi \texttt{cordic\_valid\_out = 1}, wrapper nạp đồng thời \texttt{\{cordic\_cos\_out, cordic\_sin\_out\}} vào thanh ghi dịch 32-bit \texttt{tx\_shift\_q}, đặt \texttt{tx\_byte\_cnt\_q = 4}, bật \texttt{tx\_req\_q = 1} và \texttt{done\_flag\_q = 1}. Mỗi lần \texttt{RX\_FIFO} rỗi và \texttt{TX\_FIFO} chưa đầy (\texttt{STAT\_REG[3] == 0}), FSM ghi byte cao nhất \texttt{tx\_shift\_q[31:24]} ra UART rồi dịch trái 8 bit cho tới khi gửi đủ 4 byte.
+    \item \textbf{Ví dụ minh họa:} Với góc $\theta = 36^\circ$ ($\approx 0{,}6283\text{ rad}$), Host PC gửi Downlink 3 byte \texttt{01 14 1B}; sau $190\text{ ns}$ tính toán trên lõi, FPGA đẩy trả Uplink 4 byte \texttt{33 C8 25 9D}, tương ứng $\cos(36^\circ) = +0{,}809082$ và $\sin(36^\circ) = +0{,}587708$.
+\end{itemize}
+
+\begin{figure}[htbp]
     \centering
-    \caption{Tổng hợp 5 chỉ số sai số và kiểm chứng chéo RTL Verilator tại cấu hình chọn (\texttt{IT=14, G=2}).}
-    \label{tab:sec10-summary-verify}
-    \small
-    \setlength{\tabcolsep}{4pt}
-    \renewcommand{\tabularxcolumn}[1]{m{#1}}
-    \begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{4.5cm}|c|c|c|c|c|c|}
-        \hline
-        \textbf{Nguồn đo / Kênh} & \textbf{Số điểm} & \textbf{WCE (abs / LSB)} & \textbf{MED (LSB)} & \textbf{NMED} & \textbf{MRED} & \textbf{eff\_bits} \\
-        \hline
-        Mô hình vét cạn -- $\sin(\theta)$ & 51.471 & $2{,}122\times 10^{-4}$ / 3,48 & 0,79 & $2{,}418\times 10^{-5}$ & $3{,}811\times 10^{-4}$ & 12,20 \\ \hline
-        Mô hình vét cạn -- $\cos(\theta)$ & 51.471 & $2{,}165\times 10^{-4}$ / 3,55 & 0,80 & $2{,}432\times 10^{-5}$ & $3{,}869\times 10^{-4}$ & 12,17 \\ \hline
-        \textbf{Mô hình vét cạn -- Gộp} & \textbf{51.471} & $\mathbf{2{,}165\times 10^{-4}}$ / \textbf{3,55} & \textbf{0,79} & $\mathbf{2{,}425\times 10^{-5}}$ & $\mathbf{3{,}840\times 10^{-4}}$ & \textbf{12,17} \\ \hline
-        Verilator \texttt{tb\_cordic\_compare} (\texttt{pipe}) & 12.868 & $2{,}122\times 10^{-4}$ / 3,48 & $\mathrm{RMS}=1{,}018$ & \multicolumn{2}{c|}{$\mathrm{Bias}=+0{,}138\,\mathrm{LSB}$} & 12,20 \\ \hline
-        Verilator \texttt{tb\_cordic\_compare} (\texttt{fsm}) & 3.217 & $1{,}898\times 10^{-4}$ / 3,11 & $\mathrm{RMS}=1{,}004$ & \multicolumn{2}{c|}{$\mathrm{Bias}=+0{,}135\,\mathrm{LSB}$} & 12,36 \\ \hline
-        Verilator \texttt{tb\_cordic\_pipeline} (P1--P10) & 2.265 & $\le \mathrm{TOL}$ ($10{,}2\,\mathrm{LSB}$) & \multicolumn{3}{c|}{0 lỗi đồng nhất thức / latency (100\% PASS)} & $> 12$ \\
-        \hline
-    \end{tabularx}
+    \includegraphics[width=\textwidth]{fig8_demo_flow.png}
+    \caption{Luồng giao tiếp FPGA $\leftrightarrow$ Host PC phân biệt theo Mode 1 (AUTO) và Mode 2 (MANUAL).}
+    \label{fig:sec8-demo-flow}
+\end{figure}
+
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Mode 1 --- AUTO (Quét tự động theo tham số $k = 1 \dots 11$, tối đa $2{.}048$ điểm trên $[-\pi, +\pi]$):} Host PC sinh lưới $2^{11} = 2{.}048$ góc $\theta_i$, mã hóa sang \texttt{Q3.13} và gửi lần lượt từng gói Downlink 3 byte. Sau mỗi chu kỳ $19$ clock ($190\text{ ns}$) trên FPGA, PC thu về gói Uplink 4 byte (\texttt{Q2.14}), giải mã $(\cos\theta_i, \sin\theta_i)$ để vẽ đồ thị bậc thang (\textit{steps-post}) và cập nhật \texttt{WCE}, \texttt{MED}, \texttt{NMED}, \texttt{MRED} theo thời gian thực (cho phép kéo thanh trượt $k$ và nhấp chuột xem \texttt{ED}).
+    \item \textbf{Mode 2 --- MANUAL (Kiểm tra đơn lẻ từng góc):} Người dùng nhập từng góc theo đơn vị độ (\texttt{d}) hoặc radian (\texttt{r}); hàm \texttt{wrap\_angle\_pi()} quy đổi góc vượt dải về $[-\pi, +\pi]$ rồi mã hóa \texttt{Q3.13} gửi xuống FPGA. Sau khi nhận Uplink 4 byte, PC giải mã và in giá trị $\cos, \sin$ cùng độ dài vectơ $|v|^2 = \cos^2\theta + \sin^2\theta$ và sai số tức thời so với chuẩn IEEE-754.
+    \item \textbf{Thoát phiên làm việc (\texttt{q} hoặc \texttt{EOF}):} Host PC gửi gói \texttt{CMD\_NOP} (\texttt{Frame(3B) [CMD: 00 | DATA: 00 00]}) để tắt đèn Done (\texttt{led\_o[1]}) và đưa phần cứng về trạng thái nghỉ an toàn.
+\end{itemize}
+
+% ------------------------------------------------------------------------------
+\subsection{Kiểm chứng mô phỏng tích hợp và dạng sóng Top FPGA Wrapper}
+\label{subsec:sec8-verif-wave}
+% ------------------------------------------------------------------------------
+
+Trước khi tổng hợp mạch lên FPGA, mô-đun đỉnh \texttt{cordic\_top\_nexys7} được kiểm chứng tích hợp khép kín qua giao diện vật lý (\texttt{clk\_i}, \texttt{rst\_ni}, \texttt{uart\_rx\_i}, \texttt{uart\_tx\_o}, \texttt{led\_o[2:0]}) trên cả hai công cụ: \textbf{Verilator 5.050} (dùng BFM \texttt{axi\_uartlite\_0.sv} với $\texttt{CLKS\_PER\_BIT} = 16$) và \textbf{Vivado 2023.2 XSim} (dùng netlist IP Xilinx thật ở $100\text{ MHz} / 115{.}200\text{ bps}$, $\texttt{CLKS\_PER\_BIT} = 864$).
+
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Các kịch bản giao thức và bất biến (\texttt{TP1--TP9}):} Xác minh bộ đồng bộ reset 2-FF (\texttt{TP1}), giữ ổn định kênh \texttt{AR/AW/W} khi gặp wait-state AXI4-Lite (\texttt{TP2}), góc chuẩn và mã cực trị \texttt{0x7FFF/0x8000} (\texttt{TP3--TP5}), lệnh \texttt{CmdNop (0x00)} và lọc mã lệnh lạ (\texttt{TP6}), cơ chế ưu tiên thu \textbf{RX preempt TX} khi burst 16 khung liên tiếp (\texttt{TP7}), kiểm tra backpressure khi \textbf{TX FIFO đầy} (\texttt{TP8}) và phục hồi sạch khi reset giữa khung 3 byte dở dang (\texttt{TP9}).
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{fig10_wave_top_wrap_uart.png}
+    \caption{Dạng sóng mô phỏng Verilator của \texttt{Top FPGA Wrapper} (\texttt{cordic\_top\_nexys7}): (a) toàn cảnh 4 giai đoạn Demo 21 gói UART; (b) phóng to 1 giao dịch \texttt{CMD\_CALC} từ 3B RX đến 4B TX.}
+    \label{fig:sec8-wave-top}
+\end{figure}
+
+Quan sát dạng sóng \texttt{Top FPGA Wrapper} trên Hình~\ref{fig:sec8-wave-top}:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Panel (a) Toàn cảnh 4 giai đoạn Demo:} Hệ thống lần lượt vượt qua \texttt{1\_RESET} (giữ LED \texttt{3'b000}), \texttt{2\_MANUAL} (gửi các góc đơn lẻ $0, \pi/4, \pi/2, -\pi/3, \pi, 1{,}15\pi$), \texttt{3\_AUTO} (quét liên tục 13 điểm trên $[-3{,}95, +3{,}95]\text{ rad}$) và \texttt{4\_NOP\_REC} (gửi \texttt{CMD\_NOP} xóa \texttt{led\_o[1]} về \texttt{0} ở $t \approx 225\text{--}245\text{ }\mu\text{s}$ rồi phục hồi \texttt{CMD\_CALC}), hoàn tất đủ $21/21$ gói tin với $0$ lỗi.
+    \item \textbf{Panel (b) Chi tiết 1 giao dịch khép kín:} Ba byte nối tiếp trên \texttt{uart\_rx\_i} làm bộ đếm \texttt{dut.rx\_byte\_cnt\_q} tăng từ $0 \rightarrow 1 \rightarrow 2$; ngay khi đủ 3 byte ($t \approx 5{,}42\text{ }\mu\text{s}$), FSM nạp \texttt{dut.uart\_phi = 0x0000} và kích xung 1 chu kỳ \texttt{dut.uart\_start\_q = 1}. Sau đúng $19$ chu kỳ ($190\text{ ns}$), lõi CORDIC bật \texttt{cordic\_valid\_out = 1}, làm đèn \texttt{led\_o[1]} (\textit{Done}) sáng (\texttt{011} $\rightarrow$ \texttt{010}) và bộ đếm \texttt{dut.tx\_byte\_cnt\_q} đẩy đủ 4 byte qua \texttt{uart\_tx\_o}, kết thúc bằng xung \texttt{pkt\_rx\_ok} xác nhận nhận đủ gói hợp lệ.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả kiểm chứng mô phỏng tích hợp Top FPGA Wrapper trên Verilator 5.050 và Vivado 2023.2 XSim.}
+\label{tab:sec8-verif-results}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\begin{tabularx}{\textwidth}{|l|>{\raggedright\arraybackslash}X|c|c|}
+\hline
+\textbf{Công cụ / Môi trường} & \multicolumn{1}{c|}{\textbf{Testbench}} & \textbf{Quy mô kiểm tra} & \textbf{Kết quả} \\
+\hline
+Verilator 5.050 (Top BFM) & \texttt{tb\_cordic\_top\_nexys7} & 107 checks, 96 cmds, 93 pkts (TP1--TP9) & \textbf{PASS (0 lỗi)} \\ \hline
+Verilator 5.050 (Top BFM) & \texttt{tb\_cordic\_top\_nexys7\_demo} & 46 checks, 21 pkts (4 Stages) & \textbf{PASS (0 lỗi)} \\ \hline
+Vivado XSim (Real IP) & \texttt{tb\_cordic\_top\_nexys7\_vivado} & 88 checks, 77 cmds, 74 pkts ($35{,}39\text{ ms}$) & \textbf{PASS (0 lỗi)} \\ \hline
+Vivado XSim (Real IP) & \texttt{tb\_cordic\_top\_nexys7\_demo} & 46 checks, 21 pkts ($14{,}34\text{ ms}$) & \textbf{PASS (0 lỗi)} \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Tổng hợp tài nguyên, thời gian tĩnh (STA), công suất và Bitstream}\label{subsec:sec8-impl-summary}
+
+Bảng~\ref{tab:sec8-impl-summary} và Dashboard Hình~\ref{fig:sec8-impl-summary} tổng hợp toàn bộ kết quả sau triển khai (\textit{Vivado Post-Implementation Summary}) của hệ thống hoàn chỉnh \texttt{top\_wrap} (\texttt{cordic\_top\_nexys7}) trên chip \texttt{XC7A100T-1CSG324C} tại xung nhịp mục tiêu $100\text{ MHz}$.
+
+\begin{table}[htbp]
+\centering
+\caption{Tổng hợp tài nguyên, thời gian tĩnh (STA), công suất và Bitstream của Top FPGA Wrapper (\texttt{cordic\_top\_nexys7 @ 100 MHz}).}
+\label{tab:sec8-impl-summary}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{4.9cm}|c|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Hạng mục (Post-Implementation)} & \textbf{Giá trị đo} & \multicolumn{1}{c|}{\textbf{Phân tích / Ghi chú chi tiết}} \\
+\hline
+\multicolumn{3}{|l|}{\textbf{1. Tài nguyên phần cứng trên \texttt{XC7A100T} (LUT: 63.400 | FF: 126.800 | IOB: 210)}} \\
+\hline
+Toàn hệ thống (\texttt{cordic\_top\_nexys7}) & \textbf{995 LUT (1,57\%)} & \textbf{1.074 FF (0,85\%)}, $312$ Slice, $237$ CARRY4, $1$ F7 Mux, $1$ BUFGCTRL. \\ \hline
+\quad -- \texttt{u\_cordic\_core} (\texttt{cordic\_pipeline}) & 891 LUT / 875 FF & Chiếm $89{,}4\%$ LUT phân cấp$^*$ và $81{,}5\%$ FF toàn hệ thống. \\ \hline
+\quad -- \texttt{u\_axi\_uartlite} + Wrapper FSM & 106 LUT / 199 FF & \texttt{axi\_uartlite\_0} ($91$ LUT, $108$ FF) + AXI4-Lite FSM \& Sync ($15$ LUT, $91$ FF). \\ \hline
+BRAM / DSP48E1 / Bonded IOB & \textbf{0 / 0 / 7 (3,33\%)} & Thuần logic, không dùng bộ nhân phần cứng hay bộ nhớ khối. \\
+\hline
+\multicolumn{3}{|l|}{\textbf{2. Đóng thời gian tĩnh STA tại xung nhịp $100\text{ MHz}$ ($T_{\text{clk}} = 10{,}000\text{ ns}$)}} \\
+\hline
+Setup / Hold / Pulse Width Slack & \textbf{+5,215 / +0,016 / +4,020 ns} & \textbf{MET} --- $0$ vi phạm trên toàn bộ $1{.}371$ đường nội bộ. \\ \hline
+Tần số cực đại ($F_{\max}$ / $T_{\min}$) & \textbf{208,99 MHz} / $4{,}785\text{ ns}$ & Đạt $> 2{,}09\times$ mục tiêu $100\text{ MHz}$; đường tới hạn $4{,}784\text{ ns}$ ($6$ cấp logic trong \texttt{u\_core}). \\
+\hline
+\multicolumn{3}{|l|}{\textbf{3. Công suất trên chip \& Tệp cấu hình Bitstream}} \\
+\hline
+Tổng công suất (Static / Dynamic) & \textbf{0,126 W} (0,097 / 0,028 W) & Tĩnh $77{,}0\%$, động $22{,}2\%$ (\texttt{u\_cordic\_core} $0{,}026\text{ W}$); $T_j = 25{,}6\,^\circ\text{C}$ ($\Theta_{JA}=4{,}6\,^\circ\text{C/W}$). \\ \hline
+Tệp \texttt{cordic\_top\_nexys7.bit} & \textbf{3.825.902 byte} ($3{,}65\text{ MiB}$) & Định tuyến sạch $1{.}384/1{.}384$ nets, \textbf{0 lỗi DRC}, sẵn sàng nạp kit Nexys A7. \\
+\hline
+\end{tabularx}
+\par\vspace{1.2mm}\noindent
+{\raggedright\scriptsize $^*$Tổng LUT phân cấp ($891 + 91 + 15 = 997$) chênh $2\text{ LUT}$ so với tổng phẳng $995$ ($985$ Logic LUT + $10$ SRL) do Vivado tối ưu ghép LUT xuyên biên khối.\par}
 \end{table}
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=\textwidth]{fig10_accuracy_pareto.png}
-    \caption{Hội tụ sai số theo \texttt{ITERATIONS} \& \texttt{GUARD} (a) và đường biên đánh đổi Pareto giữa \texttt{WCE} với tài nguyên LUT thuần lõi OOC (b).}
-    \label{fig:sec10-acc-pareto}
+    \includegraphics[width=\textwidth]{fig10_impl_summary.png}
+    \caption{Dashboard kết quả Post-Implementation của Top FPGA Wrapper (\texttt{cordic\_top\_nexys7}): (a) phân bổ LUT/FF theo khối, (b) ngân sách STA tại $100\text{ MHz}$, (c) công suất trên chip và Bitstream.}
+    \label{fig:sec8-impl-summary}
 \end{figure}
 
 \begin{itemize}[leftmargin=*, itemsep=2pt]
-    \item \textbf{Vùng hội tụ mũ ($N \le 12$):} Sai số góc dư $\approx 2^{-(N-1)}$ chiếm ưu thế nên cứ tăng thêm 2 vòng lặp, cả $\mathrm{WCE}$ và $\mathrm{MED}$ đều giảm xấp xỉ $4\times$ ($+2\text{ eff\_bits}$).
-    \item \textbf{Bão hòa khi \texttt{GUARD = 0} vs. hiệu quả \texttt{GUARD = 2}:} Khi thiếu bit bảo vệ, nhiễu cắt cụt khóa cứng $\mathrm{WCE}$ ở $10{,}11\text{ LSB}$; bổ sung \texttt{GUARD = 2} kết hợp làm tròn nửa LSB tại $N=14$ giảm $\mathrm{WCE}$ đi \textbf{$64{,}9\%$} xuống \textbf{3,55 LSB} và đưa $\mathrm{MED}$ xuống dưới $1\text{ LSB}$ (\textbf{0,79 LSB}).
-    \item \textbf{Điểm khuỷu tối ưu Pareto (\texttt{IT=14, G=2}) \& khớp RTL:} Trên Hình~\ref{fig:sec10-acc-pareto}(b), \texttt{IT=14, G=2} đạt cân bằng tối ưu tại $855\text{ LUT}$ và $12{,}17\text{ eff\_bits}$ (tăng lên $N=16$ tốn $+98\text{ LUT}$ nhưng chỉ thêm $+0{,}21\text{ bit}$), đồng thời khớp \textit{bit-accurate} với mô phỏng Verilator ($\mathrm{WCE}=3{,}48\,\mathrm{LSB}$, $\mathrm{RMS}=1{,}018\,\mathrm{LSB}$).
+    \item \textbf{Gọn nhẹ, 0 DSP/BRAM:} Toàn hệ thống \texttt{top\_wrap} chỉ chiếm \textbf{1,57\% LUT} ($995$) và \textbf{0,85\% FF} ($1{.}074$), phần giao tiếp UART + AXI4-Lite FSM thuần phần cứng chỉ tốn $106\text{ LUT}$ (tiết kiệm đáng kể so với vi xử lý mềm).
+    \item \textbf{Đóng thời gian vững chắc ở $208{,}99\text{ MHz}$:} Dự trữ setup $+5{,}215\text{ ns}$ ($52{,}2\%$) tại $100\text{ MHz}$, định tuyến sạch $100\%$ ($1{.}384/1{.}384$ nets, $0$ lỗi).
+    \item \textbf{Công suất thấp \& sẵn sàng nạp board:} Tổng công suất chỉ \textbf{0,126 W} ($T_j = 25{,}6\,^\circ\text{C}$); tệp \texttt{cordic\_top\_nexys7.bit} đã được xuất sạch để triển khai thực nghiệm ở Mục~\ref{sec:fpga-exp}.
 \end{itemize}

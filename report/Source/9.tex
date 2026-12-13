@@ -1,104 +1,105 @@
 % ==============================================================================
-% Chương 8: Đánh giá hiệu năng và công suất (Performance, Power & PPA Analysis)
-% Phạm vi: Chỉ so sánh 1-đối-1 thuần lõi OOC (baseline vs pipeline), KHÔNG gồm Top Wrapper
+% Chương 9: Đánh giá độ chính xác (Accuracy Evaluation - Pipeline Version)
+% Phạm vi: Đánh giá độ chính xác số học của phiên bản cordic_pipeline
 % ==============================================================================
 
-\noindent\textbf{Phạm vi đánh giá:} Chương này đối chiếu hiệu năng, tài nguyên và công suất theo mô hình \textbf{PPA (\textit{Power -- Performance -- Area})} thuần túy giữa hai kiến trúc lõi trên cùng chuẩn số học 16-bit ($W=16$, $F=14$, $\text{AF}=13$, $\text{PI}=2$, $\text{IT}=14$, $G=2$): lõi cơ sở lặp tuần tự \textbf{Baseline Iterative FSM} (\texttt{cordic\_baseline}) và lõi tối ưu đường ống \textbf{Optimized Pipelined} (\texttt{cordic\_pipeline}, $\text{PIPE\_STEP}=1$). Toàn bộ số liệu sau triển khai (\textit{Post-Implementation}) trên \texttt{Artix-7 XC7A100T-1CSG324C} được đo ở chế độ \textbf{Out-of-Context} (\texttt{-mode out\_of\_context}, ràng buộc $100\text{ MHz}$ trong \texttt{cordic\_core\_ooc.xdc}, $0\text{ IOB}$), \textbf{không bao gồm Top FPGA Wrapper}. Kết quả triển khai đầy đủ hệ thống \texttt{Top FPGA Wrapper} được trình bày riêng ở Mục~\ref{sec:top-impl}.
+\noindent\textbf{Phạm vi đánh giá:} Chương này đánh giá độ chính xác số học của \textbf{phiên bản đường ống \texttt{cordic\_pipeline}} (\texttt{W16\_F14\_AF13\_PI2\_IT14\_PS1\_G2}, ngõ ra 16-bit \texttt{Q2.14}) so với chuẩn dấu chấm động IEEE-754 trên toàn dải góc \texttt{Q3.13}. Phần kiểm chứng thực tế trên bo mạch Nexys A7-100T được trình bày tại Mục~\ref{sec:fpga-exp}.
 
 % ------------------------------------------------------------------------------
-\subsection{So sánh PPA thuần lõi OOC: \texttt{cordic\_baseline} và \texttt{cordic\_pipeline}}
-\label{sec:sec9-ppa-summary}
+\subsection{Phương pháp đánh giá và định nghĩa các chỉ số sai số}
+\label{subsec:sec10-methodology}
 % ------------------------------------------------------------------------------
 
-Bảng~\ref{tab:sec9-fsm-vs-pipe} và biểu đồ Hình~\ref{fig:sec9-baseline-opt} tổng hợp 10 chỉ tiêu PPA trọng tâm nhất giữa \texttt{cordic\_baseline} và \texttt{cordic\_pipeline} sau bước \textit{Route Design} trên Vivado 2023.2.
+\begin{itemize}
+    \item \textbf{Không gian quét đầu vào:} Quét toàn bộ $M = 51{.}471$ mã góc hợp lệ $\theta_k = \text{code}_k \cdot 2^{-13}$ trên miền $[-\pi, +\pi]$ (định dạng \texttt{Q3.13}).
+    \item \textbf{Giá trị tham chiếu:} Đối chiếu với chuẩn \texttt{math.sin}/\texttt{math.cos} (IEEE-754).
+    \item \textbf{Đặc tả ngõ ra (\texttt{Q2.14}):} Có độ phân giải $1\,\mathrm{LSB} = 2^{-14} \approx 6{,}1035 \times 10^{-5}$ và dải biên độ $\mathrm{range\_span} = 2{,}0$.
+\end{itemize}
 
-\begin{table}[htbp]
-\centering
-\caption{Đối chiếu PPA trọng tâm sau triển khai OOC ($100\text{ MHz}$, $0\text{ IOB}$) trên \texttt{XC7A100T}: \texttt{cordic\_baseline} vs. \texttt{cordic\_pipeline}.}
-\label{tab:sec9-fsm-vs-pipe}
-\small
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\tabularxcolumn}[1]{m{#1}}
-\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{4.5cm}|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}m{3.2cm}|}
-\hline
-\textbf{Thông số PPA (OOC thuần lõi)} & \tcell{\textbf{Baseline Iterative}\\(\texttt{cordic\_baseline})} & \tcell{\textbf{Optimized Pipelined}\\(\texttt{cordic\_pipeline}, \texttt{PS=1})} & \tcell{\textbf{Chênh lệch}\\(\texttt{pipeline} vs. \texttt{baseline})} \\
-\hline
-\textbf{Slice LUTs} (63.400) & 257 (0,41\%) & \textbf{855 (1,35\%)} & $+598\text{ LUT}$ ($\mathbf{3{,}33\times}$) \\ \hline
-\textbf{Slice Registers / FF} (126.800) & 152 (0,12\%) & \textbf{875 (0,69\%)} & $+723\text{ FF}$ ($\mathbf{5{,}76\times}$) \\ \hline
-\textbf{BRAM / DSP48E1 / IOB} & 0 / 0 / 0 & \textbf{0 / 0 / 0} & Thuần logic, 0 IOB \\ \hline
-\textbf{Setup Slack (WNS @ 100 MHz)} & $+2{,}040\text{ ns}$ & $\mathbf{+5{,}069\text{ ns}}$ & \textbf{MET} ($+3{,}029\text{ ns}$ biên) \\ \hline
-\textbf{Tần số cực đại $F_{\max}$ ($T_{\min}$)} & 125,63 MHz (7,960 ns) & \textbf{202,80 MHz} (4,931 ns) & $\mathbf{+61{,}43\%}$ ($+77{,}17\text{ MHz}$) \\ \hline
-\textbf{Latency (chu kỳ / tại $F_{\max}$)} & 19 clk / 151,24 ns & \textbf{19 clk / 93,69 ns} & $\mathbf{-38{,}05\%}$ thời gian thực \\ \hline
-\textbf{Chu kỳ/kết quả (CPR)} & 20 chu kỳ/mẫu & \textbf{1 chu kỳ/mẫu} & $\mathbf{-95{,}00\%}$ \\ \hline
-\textbf{Throughput (@100 MHz / @$F_{\max}$)} & 5,00 / 6,28 MSPS & \textbf{100,00 / 202,80 MSPS} & \textbf{Nhanh gấp $20{,}0\times$ / $32{,}3\times$} \\ \hline
-\textbf{Công suất (Total / Dynamic)} & 87 mW / 3 mW & \textbf{121 mW / 37 mW} & Static bằng nhau ($84\text{ mW}$) \\ \hline
-\textbf{Năng lượng động / mẫu$^*$} & 600,00 pJ/mẫu & \textbf{370,00 pJ/mẫu} & \textbf{Tiết kiệm $-38{,}33\%$} \\
-\hline
-\end{tabularx}
-\par\vspace{1.2mm}\noindent
-{\raggedright\scriptsize $^*$Năng lượng động trên mỗi kết quả ở $100\text{ MHz}$ tính theo $E_{\text{dyn}} = P_{\text{dyn}} / \text{Throughput}_{100\text{MHz}}$ (\texttt{baseline}: $3\text{ mW} / 5\text{ MSPS} = 600\text{ pJ}$; \texttt{pipeline}: $37\text{ mW} / 100\text{ MSPS} = 370\text{ pJ}$).\par}
+Với $y_{\mathrm{approx}}(\theta_k)$ là kết quả của \texttt{cordic\_pipeline} và $y_{\mathrm{exact}}(\theta_k)$ là giá trị chuẩn, năm chỉ số sai số và số bit hiệu dụng (\texttt{eff\_bits}) được định nghĩa như sau:
+\begin{align}
+    \mathrm{ED}(\theta_k) &= \left|\, y_{\mathrm{approx}}(\theta_k) - y_{\mathrm{exact}}(\theta_k) \,\right|, &
+    \mathrm{WCE} &= \max_{1 \le k \le M} \mathrm{ED}(\theta_k), \label{eq:sec10-ed-wce} \\
+    \mathrm{MED} &= \frac{1}{M} \sum_{k=1}^{M} \mathrm{ED}(\theta_k), &
+    \mathrm{NMED} &= \frac{\mathrm{MED}}{2{,}0}, \label{eq:sec10-med-nmed} \\
+    \mathrm{MRED} &= \frac{1}{M_{\mathrm{nz}}} \sum_{|y_{\mathrm{exact}}(\theta_k)| > 10^{-4}} \frac{\mathrm{ED}(\theta_k)}{\left|\, y_{\mathrm{exact}}(\theta_k) \,\right|}, &
+    \mathrm{eff\_bits} &= -\log_2(\mathrm{WCE}), \label{eq:sec10-mred-enob}
+\end{align}
+với ngưỡng $\varepsilon_{\mathrm{guard}} = 10^{-4}$ loại trừ các điểm tiệm cận $0$ khi tính $\mathrm{MRED}$ ($M_{\mathrm{nz}} = 51{.}470$ cho $\sin$ và $51{.}469$ cho $\cos$).
+
+Trong đó, 
+\begin{itemize}
+    \item $\mathrm{ED}(\theta_k)$ (\textit{Error Distance}) là khoảng cách sai số tuyệt đối tức thời tại từng điểm góc $\theta_k$;
+    \item $\mathrm{WCE}$ (\textit{Worst-Case Error}) là sai số cực đại trong trường hợp xấu nhất trên toàn bộ $M$ mã góc đầu vào;
+    \item  $\mathrm{MED}$ (\textit{Mean Error Distance}) là khoảng cách sai số trung bình phản ánh mức sai lệch kỳ vọng trên toàn miền quét;
+    \item  $\mathrm{NMED}$ (\textit{Normalized Mean Error Distance}) là sai số trung bình đã chuẩn hóa theo dải biên độ ngõ ra ($\mathrm{range\_span} = 2{,}0$);
+    \item  $\mathrm{MRED}$ (\textit{Mean Relative Error Distance}) là sai số tương đối trung bình tính trên tập $M_{\mathrm{nz}}$ mẫu có $|y_{\mathrm{exact}}(\theta_k)| > 10^{-4}$ (loại trừ vùng lân cận điểm $0$ để tránh phân kỳ khi mẫu số tiến về $0$)
+    \item $\mathrm{eff\_bits}$ (\textit{Effective Bits}) biểu diễn số bit chính xác hiệu dụng tương đương của ngõ ra dựa trên cận trên sai số $\mathrm{WCE}$.
+\end{itemize} 
+ 
+
+% ------------------------------------------------------------------------------
+\subsection{Hội tụ sai số, Đánh đổi Pareto và Đối chứng RTL}
+\label{subsec:sec10-convergence}
+% ------------------------------------------------------------------------------
+
+Bảng~\ref{tab:sec10-guard-sweep}, Bảng~\ref{tab:sec10-summary-verify} và biểu đồ Hình~\ref{fig:sec10-acc-pareto} tổng hợp quy luật hội tụ sai số theo \texttt{ITERATIONS} và \texttt{GUARD}, quỹ đạo đánh đổi với tài nguyên LUT , cùng kết quả đối chứng chéo trên mô phỏng.
+
+\begin{table}[H]
+    \centering
+    \caption{Ảnh hưởng của \texttt{ITERATIONS} và số bit bảo vệ \texttt{GUARD} lên sai số gộp hai kênh ($51{.}471$ điểm \texttt{Q3.13}, $1\,\mathrm{LSB} = 2^{-14}$).}
+    \label{tab:sec10-guard-sweep}
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabularx}{\textwidth}{|c|*{9}{>{\centering\arraybackslash}X|}}
+        \hline
+        \multirow{2}{*}{\textbf{ITER}} & \multicolumn{3}{c|}{\textbf{GUARD = 0}} & \multicolumn{3}{c|}{\textbf{GUARD = 2 (*)}} & \multicolumn{3}{c|}{\textbf{GUARD = 4}} \\
+        \cline{2-10}
+        & \tcell{\textbf{WCE}\\\textbf{(LSB)}} & \tcell{\textbf{MED}\\\textbf{(LSB)}} & \tcell{\textbf{eff}\\\textbf{(bit)}} & \tcell{\textbf{WCE}\\\textbf{(LSB)}} & \tcell{\textbf{MED}\\\textbf{(LSB)}} & \tcell{\textbf{eff}\\\textbf{(bit)}} & \tcell{\textbf{WCE}\\\textbf{(LSB)}} & \tcell{\textbf{MED}\\\textbf{(LSB)}} & \tcell{\textbf{eff}\\\textbf{(bit)}} \\
+        \hline
+        6  & 514,06 & 162,06 & 4,99  & 511,15 & 162,03 & 5,00  & 511,15 & 162,04 & 5,00  \\ \hline
+        8  & 130,11 & 40,44  & 6,98  & 128,08 & 40,42  & 7,00  & 127,43 & 40,42  & 7,01  \\ \hline
+        10 & 36,11  & 10,27  & 8,83  & 32,67  & 10,17  & 8,97  & 31,79  & 10,16  & 9,01  \\ \hline
+        12 & 14,11  & 2,98   & 10,18 & 9,19   & 2,60   & 10,80 & 8,35   & 2,56   & 10,94 \\ \hline
+        \textbf{14*} & 10,11 & 1,76 & 10,66 & \textbf{3,55} & \textbf{0,79} & \textbf{12,17} & 2,62 & 0,70 & 12,61 \\ \hline
+        16 & 10,11  & 1,70   & 10,66 & 3,08   & 0,48   & 12,38 & 1,34   & 0,30   & 13,58 \\
+        \hline
+    \end{tabularx}
+    \vspace{2pt}
+    {\footnotesize \textit{Ghi chú}: Dấu \textbf{*} là cấu hình triển khai chuẩn (\texttt{ITERATIONS = 14, GUARD = 2}).}
 \end{table}
 
-\begin{figure}[htbp]
+\begin{table}[H]
     \centering
-    \includegraphics[width=\textwidth]{fig9_baseline_vs_optimized.png}
-    \caption{So sánh PPA thuần lõi OOC trên \texttt{XC7A100T} giữa \texttt{cordic\_baseline} và \texttt{cordic\_pipeline}: (a) tài nguyên, (b) $F_{\max}$ và thông lượng, (c) công suất và năng lượng động/mẫu.}
-    \label{fig:sec9-baseline-opt}
+    \caption{Tổng hợp 5 chỉ số sai số và kiểm chứng chéo RTL Verilator tại cấu hình chọn (\texttt{IT=14, G=2}).}
+    \label{tab:sec10-summary-verify}
+    \footnotesize
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{1.25}
+    \renewcommand{\tabularxcolumn}[1]{m{#1}}
+    \begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}X|c|c|c|c|c|c|}
+        \hline
+        \textbf{Nguồn đo / Kênh} & \textbf{Số điểm} & \textbf{WCE (abs / LSB)} & \textbf{MED (LSB)} & \textbf{NMED} & \textbf{MRED} & \textbf{eff\_bits} \\
+        \hline
+        Mô hình vét cạn -- $\sin(\theta)$ & 51.471 & $2{,}122\times 10^{-4}$ / 3,48 & 0,79 & $2{,}418\times 10^{-5}$ & $3{,}811\times 10^{-4}$ & 12,20 \\ \hline
+        Mô hình vét cạn -- $\cos(\theta)$ & 51.471 & $2{,}165\times 10^{-4}$ / 3,55 & 0,80 & $2{,}432\times 10^{-5}$ & $3{,}869\times 10^{-4}$ & 12,17 \\ \hline
+        \textbf{Mô hình vét cạn -- Gộp} & \textbf{51.471} & $\mathbf{2{,}165\times 10^{-4}}$ / \textbf{3,55} & \textbf{0,79} & $\mathbf{2{,}425\times 10^{-5}}$ & $\mathbf{3{,}840\times 10^{-4}}$ & \textbf{12,17} \\ \hline
+        Verilator \texttt{tb\_cordic\_compare} (\texttt{pipe}) & 12.868 & $2{,}122\times 10^{-4}$ / 3,48 & $\mathrm{RMS}=1{,}018$ & \multicolumn{2}{c|}{$\mathrm{Bias}=+0{,}138\,\mathrm{LSB}$} & 12,20 \\ \hline
+        Verilator \texttt{tb\_cordic\_compare} (\texttt{fsm}) & 3.217 & $1{,}898\times 10^{-4}$ / 3,11 & $\mathrm{RMS}=1{,}004$ & \multicolumn{2}{c|}{$\mathrm{Bias}=+0{,}135\,\mathrm{LSB}$} & 12,36 \\ \hline
+        Verilator \texttt{tb\_cordic\_pipeline} (P1--P10) & 2.265 & $\le \mathrm{TOL}$ ($10{,}2\,\mathrm{LSB}$) & \multicolumn{3}{c|}{0 lỗi đồng nhất thức / latency (100\% PASS)} & $> 12$ \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{fig10_accuracy_pareto.png}
+    \caption{Hội tụ sai số theo \texttt{ITERATIONS} \& \texttt{GUARD} (a) và đường biên đánh đổi Pareto giữa \texttt{WCE} với tài nguyên LUT thuần lõi  (b).}
+    \label{fig:sec10-acc-pareto}
 \end{figure}
 
-Phân tích phân cấp tài nguyên OOC lý giải trực tiếp nguồn gốc chênh lệch hiệu năng:
 \begin{itemize}[leftmargin=*, itemsep=2pt]
-    \item \textbf{\texttt{cordic\_baseline} (257 LUT, 152 FF):} Khối xoay dùng chung \texttt{u\_stage} tốn $208\text{ LUT}$ do phải tổng hợp mạng dịch biến thiên (\textit{Barrel Shifter}), tạo đường tới hạn $7{,}607\text{ ns}$ ($9$ cấp logic) qua \texttt{l\_cnt} $\rightarrow$ \texttt{z\_q} và giới hạn $F_{\max}$ ở $125{,}63\text{ MHz}$.
-    \item \textbf{\texttt{cordic\_pipeline} (855 LUT, 875 FF):} Khối \texttt{u\_core} gồm $13$ tầng xoay đầu ($49\text{ LUT/tầng}$), tầng cuối $33\text{ LUT}$ và tiền xoay $148\text{ LUT}$ (tổng $818\text{ LUT}$), cùng \texttt{u\_norm} ($36\text{ LUT}$). Nhờ thay Barrel Shifter bằng nối dây dịch bit cứng và chèn DFF ở từng bước, $F_{\max}$ tăng \textbf{$+61{,}43\%$} lên \textbf{202,80 MHz}.
-\end{itemize}
-
-% ------------------------------------------------------------------------------
-\subsection{Khảo sát không gian thiết kế theo \texttt{ITERATIONS} và \texttt{PIPE\_STEP}}
-\label{sec:sec9-dse-sweep}
-% ------------------------------------------------------------------------------
-
-Với số vòng lặp $N = \texttt{ITERATIONS}$ và số bước tổ hợp mỗi tầng $\text{PIPE\_STEP}$ ($\text{STAGES} = \lceil N / \text{PIPE\_STEP} \rceil$), độ trễ và tài nguyên LUT lõi OOC tuân theo quy luật:
-\begin{equation}
-    L_{\text{pipe}} = \text{STAGES} + 5 \;\;(\text{CPR}=1), \qquad
-    L_{\text{fsm}} = N + 5 \;\;(\text{CPR}=N+6), \qquad
-    \text{LUT}_{\text{core,OOC}}(N) = 49N + 169.
-    \label{eq:sec9-lut-model}
-\end{equation}
-
-Bảng~\ref{tab:sec9-dse-iter} tổng hợp không gian đánh đổi theo số vòng lặp $N$ tại cấu hình chọn $\text{PIPE\_STEP} = 1$, $\text{GUARD} = 2$.
-
-\begin{table}[htbp]
-\centering
-\caption{Khảo sát không gian thiết kế thuần lõi theo \texttt{ITERATIONS} ($\text{PIPE\_STEP} = 1$, $\text{GUARD} = 2$, \texttt{Q2.14}).}
-\label{tab:sec9-dse-iter}
-\small
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\tabularxcolumn}[1]{m{#1}}
-\begin{tabularx}{\textwidth}{|c|c|c|>{\centering\arraybackslash}X|c|c|c|}
-\hline
-\textbf{ITER ($N$)} & \textbf{Latency} & \tcell{\textbf{CPR}\\\textbf{(Pipe/FSM)}} & \tcell{\textbf{Throughput @100 MHz}\\\textbf{(Pipe vs. FSM)}} & \textbf{Tăng tốc} & \tcell{\textbf{LUT OOC}\\($49N + 169$)} & \textbf{WCE ($G=2$)} \\
-\hline
-8 & 13 clk & 1 / 14 & 100,0 vs. 7,14 MSPS & $14{,}0\times$ & 561 & 128,08 LSB \\ \hline
-10 & 15 clk & 1 / 16 & 100,0 vs. 6,25 MSPS & $16{,}0\times$ & 659 & 32,67 LSB \\ \hline
-12 & 17 clk & 1 / 18 & 100,0 vs. 5,56 MSPS & $18{,}0\times$ & 757 & 9,19 LSB \\ \hline
-\textbf{14 (Chọn)} & \textbf{19 clk} & \textbf{1 / 20} & \textbf{100,0 vs. 5,00 MSPS} & $\mathbf{20{,}0\times}$ & \textbf{855 (Đo OOC)} & \textbf{3,55 LSB} \\ \hline
-16 & 21 clk & 1 / 22 & 100,0 vs. 4,55 MSPS & $22{,}0\times$ & 953 & 3,08 LSB \\
-\hline
-\end{tabularx}
-\end{table}
-
-\begin{itemize}[leftmargin=*, itemsep=2pt]
-    \item \textbf{Lựa chọn $\texttt{PIPE\_STEP} = 1$:} Tăng $\text{PIPE\_STEP}$ từ $1 \rightarrow 14$ rút ngắn độ sâu ống dẫn từ $14 \rightarrow 1$ tầng (độ trễ $19 \rightarrow 6$ chu kỳ) và giữ $\text{CPR}=1$, nhưng ghép nhiều bộ cộng nối tiếp trên mỗi tầng khiến $F_{\max}$ sụt giảm mạnh; do đó $\text{PIPE\_STEP}=1$ tối ưu cho tốc độ xung nhịp ($202{,}80\text{ MHz}$).
-    \item \textbf{Lựa chọn $\texttt{ITERATIONS} = 14$:} Tăng tiếp từ $N=14$ lên $N=16$ tốn thêm $+98\text{ LUT}$ ($+11{,}5\%$) và $+2$ chu kỳ trễ nhưng chỉ giảm WCE thêm $0{,}47\text{ LSB}$, khẳng định $N=14$ là điểm dừng hiệu quả nhất.
-\end{itemize}
-
-% ------------------------------------------------------------------------------
-\subsection{Phân tích đánh đổi PPA}
-\label{sec:sec9-tradeoff-analysis}
-% ------------------------------------------------------------------------------
-
-\begin{itemize}[leftmargin=*, itemsep=2pt]
-    \item \textbf{Diện tích -- Tần số:} \texttt{cordic\_pipeline} dùng nhiều tài nguyên hơn ($3{,}33\times$ LUT, $5{,}76\times$ FF) song vẫn chỉ chiếm $1{,}35\%$ LUT của chip ($0$ DSP, $0$ BRAM) và nâng $F_{\max}$ thêm \textbf{$+61{,}43\%$} lên \textbf{202,80 MHz}.
-    \item \textbf{Thông lượng -- Độ trễ:} Cùng độ trễ $19$ chu kỳ nhưng lõi \texttt{pipeline} đạt thông lượng gấp \textbf{$20{,}0\times$} ở $100\text{ MHz}$ (\textbf{$32{,}3\times$} ở $F_{\max}$) và rút độ trễ thực tại $F_{\max}$ còn $93{,}69\text{ ns}$ ($-38{,}05\%$).
-    \item \textbf{Công suất -- Năng lượng trên mỗi mẫu:} Dù công suất động cao hơn ($37\text{ mW}$ vs. $3\text{ mW}$), tốc độ xuất mẫu nhanh gấp $20\times$ giúp năng lượng động trên mỗi phép tính giảm từ $600{,}0\text{ pJ}$ xuống \textbf{370,0 pJ/mẫu} (\textbf{$-38{,}33\%$}).
+    \item \textbf{Vùng hội tụ mũ ($N \le 12$):} Sai số góc dư $\approx 2^{-(N-1)}$ chiếm ưu thế nên cứ tăng thêm 2 vòng lặp, cả $\mathrm{WCE}$ và $\mathrm{MED}$ đều giảm xấp xỉ $4\times$ ($+2\text{ eff\_bits}$).
+    \item \textbf{Bão hòa khi \texttt{GUARD = 0} vs. hiệu quả \texttt{GUARD = 2}:} Khi thiếu bit bảo vệ, nhiễu cắt cụt khóa cứng $\mathrm{WCE}$ ở $10{,}11\text{ LSB}$; bổ sung \texttt{GUARD = 2} kết hợp làm tròn nửa LSB tại $N=14$ giảm $\mathrm{WCE}$ đi \textbf{$64{,}9\%$} xuống \textbf{3,55 LSB} và đưa $\mathrm{MED}$ xuống dưới $1\text{ LSB}$ (\textbf{0,79 LSB}).
+    \item \textbf{Điểm khuỷu tối ưu Pareto (\texttt{IT=14, G=2}) \& khớp RTL:} Trên Hình~\ref{fig:sec10-acc-pareto}(b), \texttt{IT=14, G=2} đạt cân bằng tối ưu tại $855\text{ LUT}$ và $12{,}17\text{ eff\_bits}$ (tăng lên $N=16$ tốn $+98\text{ LUT}$ nhưng chỉ thêm $+0{,}21\text{ bit}$), đồng thời khớp \textit{bit-accurate} với mô phỏng Verilator ($\mathrm{WCE}=3{,}48\,\mathrm{LSB}$, $\mathrm{RMS}=1{,}018\,\mathrm{LSB}$).
 \end{itemize}

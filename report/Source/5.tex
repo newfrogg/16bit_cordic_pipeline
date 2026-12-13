@@ -1,0 +1,272 @@
+\subsection{Mục tiêu và phạm vi thiết kế}
+
+Mục tiêu của kiến trúc đường ống tham số hóa (cordic\_sin\_cos\_pipelined, gọi tắt trong các chương đánh giá là cordic\_pipeline) là giải quyết triệt để hai nút thắt cổ chai của kiến trúc lặp tuần tự cordic\_baseline: độ trễ đường găng lớn qua mạng dịch đa bit biến thiên (Barrel Shifter) và thông lượng thấp do phải chờ hoàn tất toàn bộ chu kỳ lặp của mẫu trước mới nhận mẫu mới.
+
+Khác với cordic\_baseline tái sử dụng một tầng xoay duy nhất qua nhiều chu kỳ, kiến trúc đường ống triển khai không gian các tầng vi xoay CORDIC và chèn thanh ghi trung gian giữa các tầng xử lý. Nhờ đó, nhiều mẫu góc khác nhau được xử lý chồng lấp đồng thời trên các tầng liên tiếp, cho phép lõi tiếp nhận liên tục một góc đầu vào mới và xuất một cặp kết quả $(\cos\theta, \sin\theta)$ hợp lệ tại mỗi chu kỳ xung nhịp ($\text{CPR} = 1$) sau giai đoạn nạp đầy ống dẫn.
+
+Để bảo đảm tính công bằng tuyệt đối khi đối chiếu độ chính xác và chi phí PPA ở Chương 8 và Chương 9, cordic\_sin\_cos\_pipelined giữ nguyên toàn bộ chuẩn biểu diễn số dấu phẩy tĩnh (Q3.13 vào / Q2.14 ra), giải thuật chuẩn hóa góc modulo $2\pi$, cơ chế tiền xoay góc phần tư $\pm\pi/2$ và quy tắc làm tròn ngõ ra của cordic\_baseline; sự khác biệt cốt lõi nằm ở tổ chức phần cứng đường ống tham số hóa và giao thức điều phối luồng dữ liệu.
+
+\subsection{Thông số cấu hình}
+
+Lõi cordic\_sin\_cos\_pipelined được thiết kế tham số hóa toàn diện thông qua gói hằng số cordic\_pkg.sv và các tham số cấp mô-đun (WIDTH, FRAC, IN\_W, PHI\_INT, ITERATIONS, PIPE\_STEP, GUARD), cho phép tự động co giãn độ sâu đường ống khi khảo sát không gian thiết kế (DSE). Bộ thông số mặc định được lựa chọn triển khai được tổng hợp tại Bảng \ref{tab:pipe_params}.
+
+\begin{table}[h!]
+    \centering
+    \caption{Bộ tham số cấu hình chuẩn của lõi đường ống cordic\_sin\_cos\_pipelined}
+    \label{tab:pipe_params}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+    \begin{tabularx}{\textwidth} { 
+      | >{\hsize=0.5\hsize\raggedright\arraybackslash}X 
+      | >{\hsize=0.5\hsize\raggedright\arraybackslash}X 
+      | >{\hsize=1.0\hsize\raggedright\arraybackslash}X | }
+      
+    \hline
+    \textbf{Tham số / Thuộc tính} & \textbf{Giá trị mặc định} & \textbf{Ý nghĩa kỹ thuật} \\
+    \hline
+    WIDTH & 16 bit & Độ rộng dữ liệu ngõ ra cos\_out, sin\_out ở định dạng có dấu Q2.14. \\
+    \hline
+    FRAC & 14 bit & Số bit phần thập phân của ngõ ra ($1\text{ LSB} = 2^{-14} \approx 6,104 \times 10^{-5}$). \\
+    \hline
+    IN\_W & 16 bit & Độ rộng dữ liệu góc đầu vào phi\_in ở định dạng có dấu Q3.13. \\
+    \hline
+    PHI\_INT & 2 bit & Số bit phần nguyên độ lớn góc đầu vào (dải biểu diễn $[-4, +4)\text{ rad}$, bước $2^{-13}$). \\
+    \hline
+    ITERATIONS ($N$) & 14 & Số bước vi xoay CORDIC ($i = 0, 1, \dots, 13$). \\
+    \hline
+    PIPE\_STEP & 1 & Số tầng vi xoay tổ hợp ghép nối trên mỗi tầng thanh ghi (khảo sát trong $\{1, 2, 3, 4, 7, 14\}$). \\
+    \hline
+    GUARD ($G$) & 2 bit & Số bit bảo vệ mở rộng về phía LSB (XW = 18 bit Q2.16; ZW = 20 bit Q4.16). \\
+    \hline
+    STAGES & 14 tầng & Số tầng đường ống của khối vi xoay: $\text{STAGES} = \lceil \text{ITERATIONS} / \text{PIPE\_STEP} \rceil$. \\
+    \hline
+    LATENCY & 19 chu kỳ & Tổng độ trễ đường ống: $L_{\text{pipe}} = \text{STAGES} + 5 = 19$ chu kỳ xung nhịp. \\
+    \hline
+    \end{tabularx}
+\end{table}
+
+\newpage
+\subsection{Giao tiếp dữ liệu}
+
+Khác với giao thức bắt tay thủ công start/busy/done của kiến trúc tuần tự, lõi cordic\_sin\_cos\_pipelined sử dụng giao thức luồng đồng bộ valid\_in/valid\_out (valid-only streaming), loại bỏ hoàn toàn độ trễ chờ rảnh giữa hai mẫu liên tiếp (Bảng \ref{tab:pipe_port_spec}).
+
+\begin{table}[h!]
+    \centering
+    \caption{Đặc tả các cổng tín hiệu giao tiếp của lõi cordic\_sin\_cos\_pipelined}
+    \label{tab:pipe_port_spec}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+    \begin{tabularx}{\textwidth} { 
+      | >{\hsize=1.0\hsize\raggedright\arraybackslash}X 
+      | >{\hsize=0.5\hsize\raggedright\arraybackslash}X 
+      | >{\hsize=0.5\hsize\raggedright\arraybackslash}X 
+      | >{\hsize=2.0\hsize\raggedright\arraybackslash}X | }
+      
+    \hline
+    \textbf{Tên tín hiệu} & \textbf{Chiều} & \textbf{Độ rộng} & \textbf{Chức năng} \\
+    \hline
+    clk & Input & 1 bit & Xung nhịp đồng bộ toàn bộ các tầng thanh ghi đường ống. \\
+    \hline
+    rst\_n & Input & 1 bit & Tín hiệu đặt lại đồng bộ tích cực mức thấp cho chuỗi điều khiển valid. \\
+    \hline
+    valid\_in & Input & 1 bit & Cờ báo mẫu góc phi\_in tại cạnh lên xung nhịp hiện tại là hợp lệ. \\
+    \hline
+    phi\_in[15:0] & Input & 16 bit & Góc pha đầu vào tính bằng radian ở định dạng bù hai có dấu Q3.13. \\
+    \hline
+    valid\_out & Output & 1 bit & Cờ báo cặp kết quả cos\_out, sin\_out ở ngõ ra đã sẵn sàng và hợp lệ. \\
+    \hline
+    cos\_out[15:0] & Output & 16 bit & Giá trị $\cos(\phi)$ ở định dạng bù hai có dấu Q2.14. \\
+    \hline
+    sin\_out[15:0] & Output & 16 bit & Giá trị $\sin(\phi)$ ở định dạng bù hai có dấu Q2.14. \\
+    \hline
+    \end{tabularx}
+\end{table}
+
+\textbf{Nguyên tắc vận hành giao thức:}
+
+\begin{itemize}
+    \item Tại mỗi cạnh lên của clk, nếu valid\_in = 1, lõi tiếp nhận một mẫu góc mới phi\_in vào tầng đầu tiên của đường ống bất kể trạng thái các mẫu đang xử lý phía sau.
+
+    \item Thiết kế không sử dụng tín hiệu ngưng trệ ngược (ready / stall), giúp đường điều khiển gọn nhẹ và đạt tần số xung nhịp cao; các khối ngoại vi phía trước và phía sau đồng bộ dữ liệu trực tiếp theo nhịp của valid\_in và valid\_out. Khi valid\_out = 0, dữ liệu trên bus ngõ ra không được xem là kết quả hợp lệ.
+\end{itemize}
+
+\subsection{Chỉ tiêu hiệu năng theo kiến trúc}
+
+Với số vòng lặp $N = \text{ITERATIONS}$ và tham số phân tầng $\text{PIPE\_STEP}$, số tầng thanh ghi của khối vi xoay là $\text{STAGES} = \lceil N / \text{PIPE\_STEP} \rceil$. Kết hợp với 5 tầng thanh ghi tiền xử lý và hậu xử lý cố định, tổng độ trễ đường ống tuân theo biểu thức tổng quát:
+
+$$L_{\text{pipe}} = \text{STAGES} + 5 \quad (\text{chu kỳ})$$
+
+Tại cấu hình triển khai chuẩn (ITERATIONS = 14, PIPE\_STEP = 1), các chỉ tiêu hiệu năng lý thuyết và thực đo sau triển khai Out-of-Context (OOC) trên chip Artix-7 XC7A100T đạt được như sau:
+
+\begin{itemize}
+    \item \textbf{Độ trễ đường ống (Latency):} Mẫu đầu tiên được chốt vào tầng ngõ vào và xuất kết quả hợp lệ tại tầng cuối cùng sau đúng $L_{\text{pipe}} = 14 + 5 = 19\text{ chu kỳ}$. Ở xung nhịp chuẩn $100\text{ MHz}$, độ trễ thời gian thực là $190\text{ ns}$; khi vận hành ở tần số cực đại $F_{\max} = 202,80\text{ MHz}$, độ trễ thực rút ngắn còn $93,69\text{ ns}$ (giảm $38,05\%$ so với $151,24\text{ ns}$ của cordic\_baseline).
+
+    \item \textbf{Chu kỳ trên mỗi mẫu (CPR):} Sau giai đoạn nạp đầy 19 tầng ống dẫn ban đầu, lõi xuất đều đặn một cặp kết quả mới ở mỗi cạnh lên xung nhịp, đạt $\text{CPR} = 1\text{ chu kỳ/mẫu}$ (giảm $95\%$ so với $\text{CPR} = 20$ của kiến trúc tuần tự).
+
+    \item \textbf{Thông lượng (Throughput):} Đạt $100,00\text{ MSPS}$ tại $100\text{ MHz}$ và lên tới $202,80\text{ MSPS}$ tại $F_{\max}$, nhanh gấp $20,0\times$ (ở $100\text{ MHz}$) và $32,3\times$ (ở $F_{\max}$) so với cordic\_baseline.
+\end{itemize}
+
+\newpage
+\subsection{Thiết kế chi tiết đường dữ liệu (Datapath Architecture)}
+
+\subsubsection{Tổ chức phân cấp và phân tầng tổng thể}
+
+Đường dữ liệu của cordic\_sin\_cos\_pipelined được phân hoạch thành các mô-đun RTL độc lập (Phụ lục — Mục A.1 đến A.6), tổ chức thành 19 tầng thanh ghi nối tiếp (ứng với ITERATIONS = 14, PIPE\_STEP = 1) nhằm chia nhỏ độ sâu logic tổ hợp giữa hai thanh ghi liên tiếp (Bảng \ref{tab:pipe_stages}).
+
+\begin{table}[h!]
+    \centering
+    \caption{Phân hoạch các tầng xử lý trên đường dữ liệu của cordic\_sin\_cos\_pipelined}
+    \label{tab:pipe_stages}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+    \begin{tabularx}{\textwidth} { 
+      | >{\hsize=1.2\hsize\raggedright\arraybackslash}X 
+      | >{\hsize=0.5\hsize\raggedright\arraybackslash}X 
+      | >{\hsize=1.7\hsize\raggedright\arraybackslash}X 
+      | >{\hsize=0.6\hsize\raggedright\arraybackslash}X | }
+      
+    \hline
+    \textbf{Nhóm tầng / Mô-đun RTL} & \textbf{Số tầng thanh ghi} & \textbf{Nhiệm vụ xử lý} & \textbf{Dữ liệu lưu tại thanh ghi biên} \\
+    \hline
+    Tầng 0: Chốt \& căn chỉnh ngõ vào & 1 & Chốt phi\_in[15:0] (Q3.13), mở rộng dấu và dịch trái 3 bit sang định dạng góc nội bộ ZW = 20 bit (Q4.16). & phi\_s[19:0] (Q4.16) \\
+    \hline
+    Tầng 1–2: Chuẩn hóa modulo $2\pi$ (cordic\_angle\_norm\_pipe / cordic\_norm\_sel) & 2 & Kiểm tra biên và cộng/trừ $2\pi$ qua hai bước đường ống để đưa góc về khoảng $[-\pi, +\pi]$. & t\_q[19:0] (Q4.16) \\
+    \hline
+    Tầng 3: Tiền xoay góc phần tư (Pre-rotation \& Gain Init) & 1 & Ánh xạ góc từ $[-\pi, +\pi]$ về miền hội tụ $[-\pi/2, +\pi/2]$ bằng phép xoay $\pm\pi/2$ và nạp hằng số bù độ lợi GAIN ($K_{14}$). & $X_0, Y_0$ (18-bit Q2.16), $Z_0$ (20-bit Q4.16) \\
+    \hline
+    Tầng 4–17: Chuỗi vi xoay CORDIC (cordic\_core\_pipe / cordic\_rot\_stage) & 14 (STAGES) & Thực hiện 14 bước vi xoay liên tiếp ($i = 0 \dots 13$) với dây dịch cố định và bảng hằng số góc từ cordic\_pkg. & $X_{i+1}, Y_{i+1}$ (Q2.16), $Z_{i+1}$ (Q4.16) \\
+    \hline
+    Tầng 18: Làm tròn \& xuất ngõ ra (Output Rounding Stage) & 1 & Cộng hằng số làm tròn RND ($2^{\text{GUARD}-1} = 2$) và dịch phải số học GUARD = 2 bit (+ RND >>> 2). & cos\_out[15:0], sin\_out[15:0] (Q2.14) \\
+    \hline
+    \end{tabularx}
+\end{table}
+
+\subsubsection{Nguyên lý phép xoay và tối ưu hóa nối dây cứng}
+
+Mỗi phần tử vi xoay cơ sở cordic\_rot\_stage thực thi một bước cập nhật tọa độ và góc dư theo hệ phương trình chuẩn của CORDIC Rotation Mode:
+$$X_{i+1} = X_i - d_i \cdot (Y_i \gg i)$$
+$$Y_{i+1} = Y_i + d_i \cdot (X_i \gg i)$$
+$$Z_{i+1} = Z_i - d_i \cdot \arctan(2^{-i})$$
+
+với hướng xoay $d_i = +1$ khi $Z_i \ge 0$ và $d_i = -1$ khi $Z_i < 0$, đồng thời hệ số bù biên độ $K_{14} \approx 0,607253$ được nạp sẵn ngay tại Tầng 3 để loại bỏ bộ nhân ngõ ra.
+
+Điểm tối ưu hóa then chốt của kiến trúc đường ống nằm ở cách ánh xạ chỉ số bước lặp $i$:
+
+\begin{itemize}
+    \item Trong cordic\_baseline, chỉ số dịch thay đổi động theo bộ đếm l\_cnt, buộc công cụ tổng hợp phải tạo ra hai bộ Barrel Shifter 18-bit nhiều tầng ghép kênh (tiêu tốn riêng $208\text{ LUT}$) và một bộ chọn hằng số góc động.
+
+    \item Trong cordic\_core\_pipe, chỉ số $i$ của mỗi thực thể cordic\_rot\_stage là hằng số xác định tại thời điểm biên dịch/tổng hợp (elaboration). Nhờ đó, phép dịch $X_i \gg i$ và $Y_i \gg i$ được tổng hợp thành nối dây dịch bit cứng (hardwired bit-slicing \& sign-extension) có chi phí logic bằng không, còn hằng số $\arctan(2^{-i})$ từ cordic\_pkg được nối trực tiếp vào đầu vào bộ cộng/trừ. Mỗi tầng xoay chuẩn chỉ tiêu tốn 49 LUT và rút ngắn đường tới hạn xuống còn một cấp cộng/trừ duy nhất, nâng $F_{\max}$ lên $202,80\text{ MHz}$.
+\end{itemize}
+
+\subsubsection{Cơ chế xử lý song song theo không gian}
+
+Khi đường ống đạt trạng thái ổn định, 19 tầng thanh ghi đồng thời lưu giữ trạng thái trung gian của 19 mẫu dữ liệu độc lập tại cùng một chu kỳ xung nhịp: trong khi Tầng 0 chốt mẫu góc mới nhất $\theta[n]$, Tầng 3 thực hiện tiền xoay cho mẫu $\theta[n-3]$, các tầng $4 \dots 17$ đồng thời thực hiện 14 bước vi xoay từ $i = 0$ đến $i = 13$ cho 14 mẫu $\theta[n-4] \dots \theta[n-17]$, và Tầng 18 xuất kết quả đã làm tròn của mẫu $\theta[n-18]$. Cách tổ chức này không làm giảm số phép toán trên từng mẫu đơn lẻ, nhưng biến thông lượng hệ thống từ tuần tự ($1\text{ mẫu}/20\text{ chu kỳ}$) thành song song liên tục ($1\text{ mẫu}/1\text{ chu kỳ}$).
+
+\subsubsection{Đánh đổi tài nguyên, độ sâu đường ống và năng lượng}
+
+Việc nhân bản phần cứng theo không gian làm tăng số lượng phần tử logic từ $257\text{ LUT} / 152\text{ FF}$ (cordic\_baseline) lên $855\text{ LUT} / 875\text{ FF}$ (cordic\_pipeline, gồm $36\text{ LUT}$ ở u\_norm và $818\text{ LUT}$ ở u\_core), kèm theo tải cây xung nhịp (clock tree) và công suất động tức thời cao hơn ($37\text{ mW}$ so với $3\text{ mW}$). Tuy nhiên:
+
+\begin{itemize}
+    \item Tổng tài nguyên vẫn chỉ chiếm $1,35\%$ LUT của chip XC7A100T ($0\text{ DSP}$, $0\text{ BRAM}$).
+
+    \item Tham số PIPE\_STEP cho phép điều chỉnh linh hoạt mức độ đánh đổi: tăng PIPE\_STEP từ $1 \to 14$ giúp giảm số tầng thanh ghi (rút ngắn độ trễ từ $19 \to 6\text{ chu kỳ}$) nhưng làm tăng số bộ cộng nối tiếp trên mỗi chu kỳ và giảm $F_{\max}$; do đó PIPE\_STEP = 1 là cấu hình tối ưu cho thông lượng và tần số hoạt động.
+
+    \item Nhờ tốc độ xuất mẫu nhanh gấp $20\times$, năng lượng động tiêu thụ trên mỗi kết quả tính toán thực tế giảm từ $600,00\text{ pJ/mẫu}$ xuống còn $370,00\text{ pJ/mẫu}$ (tiết kiệm $38,33\%$).
+\end{itemize}
+
+\subsection{Thiết kế đường điều khiển và cơ chế điều phối pipeline}
+
+\subsubsection{Loại bỏ máy trạng thái tuần tự (FSM)}
+
+ kiến trúc cơ sở cordic\_baseline, khối điều khiển cần một máy trạng thái hữu hạn 7 trạng thái (ST\_IDLE, ST\_N1, ST\_N2, ST\_N3, ST\_RUN, ST\_RND, ST\_DONE) kết hợp bộ đếm vòng lặp l\_cnt ($0 \dots 13$) để điều phối việc tái sử dụng khối u\_stage và kiểm soát giao thức start/busy/done.
+ 
+ Ngược lại, trong cordic\_sin\_cos\_pipelined, thứ tự các phép toán đã được cố định hóa theo vị trí vật lý của từng tầng trên đường ống. Vì mỗi tầng thanh ghi luôn thực hiện đúng một công đoạn xác định ở mọi chu kỳ xung nhịp, khối điều khiển trung tâm không cần rẽ nhánh trạng thái hay bộ đếm lặp, mà được tối giản thành một thanh ghi dịch cờ hợp lệ (valid shift register) chạy song song với đường dữ liệu.
+
+ \subsubsection{Chuỗi thanh ghi dịch valid đồng bộ theo độ trễ (LATENCY = 19 tầng)}
+
+ Cơ chế theo dõi tính hợp lệ của dữ liệu được triển khai bằng một thanh ghi dịch có độ dài bằng đúng độ trễ của đường dữ liệu (LATENCY = STAGES + 5 = 19 bit khi ITERATIONS = 14, PIPE\_STEP = 1):
+
+ \begin{itemize}
+     \item Lan truyền theo nhịp xung nhịp: Tại mỗi cạnh lên của clk, tín hiệu valid\_in được nạp vào bit đầu tiên (valid\_pipe[0]), đồng thời toàn bộ các bit hiện có dịch tiến thêm một vị trí (valid\_pipe[k] <= valid\_pipe[k-1]). Bit cuối cùng (valid\_pipe[18]) được nối trực tiếp ra cổng valid\_out, bảo đảm cờ báo hợp lệ luôn đồng pha tuyệt đối với cặp dữ liệu cos\_out, sin\_out vừa hoàn tất tầng làm tròn thứ 19.
+
+     \item Chiến lược Reset tối ưu: Tín hiệu rst\_n chỉ tác động đồng bộ lên chuỗi thanh ghi dịch valid\_pipe (xóa toàn bộ về 0 khi rst\_n = 0, vô hiệu hóa ngay lập tức mọi giao dịch đang trôi trên ống dẫn) mà không nối vào các thanh ghi dữ liệu $X, Y, Z$. Cách thiết kế này giúp giảm đáng kể tải quạt ra (fanout) của mạng Reset và hạn chế tắc nghẽn định tuyến trên FPGA; đổi lại, các khối sử dụng lõi phải tuân thủ quy tắc chỉ lấy mẫu cos\_out, sin\_out tại các chu kỳ có valid\_out = 1. (Ngoài ra, vì các thanh ghi đường dữ liệu vẫn chốt tín hiệu ngay cả khi valid\_in = 0, việc bổ sung kỹ thuật cổng hóa xung nhịp clock gating hoặc clock enable theo bit valid có thể được xem xét ở các phiên bản tối ưu công suất sâu hơn.)
+ \end{itemize}
+
+\newpage
+\subsubsection{So sánh cơ chế điều khiển giữa hai kiến trúc}
+
+Bảng \ref{tab:ctrl_comparison} tổng hợp sự khác biệt cốt lõi về tổ chức điều khiển giữa kiến trúc lặp tuần tự cordic\_baseline và kiến trúc đường ống cordic\_sin\_cos\_pipelined.
+
+\begin{table}[h!]
+    \centering
+    \caption{Đối chiếu cơ chế điều khiển giữa cordic\_baseline và cordic\_sin\_cos\_pipelined}
+    \label{tab:ctrl_comparison}
+    \renewcommand{\tabularxcolumn}[1]{m{#1}}
+    \begin{tabularx}{\textwidth} { 
+      | >{\hsize=0.4\hsize\raggedright\arraybackslash}X 
+      | >{\hsize=0.8\hsize\raggedright\arraybackslash}X 
+      | >{\hsize=0.8\hsize\raggedright\arraybackslash}X | }
+      
+    \hline
+    \textbf{Tiêu chí so sánh} & \textbf{Lặp tuần tự (cordic\_baseline)} & \textbf{Đường ống tối ưu (cordic\_sin\_cos\_pipelined)} \\
+    \hline
+    Cơ chế điều phối & FSM 7 trạng thái (ST\_IDLE $\dots$ ST\_DONE) + bộ đếm l\_cnt (0..13). & Thanh ghi dịch valid\_pipe dài LATENCY bit (19 tầng). \\
+    \hline
+    Điều kiện nhận mẫu mới & Chỉ nhận khi FSM ở ST\_IDLE (busy = 0) và start = 1. & Nhận liên tục ở mọi cạnh lên clk khi valid\_in = 1. \\
+    \hline
+    Điều khiển phép xoay & Động theo giá trị l\_cnt (qua Barrel Shifter và LUT chọn góc). & Tĩnh theo vị trí tầng (nối dây dịch cứng và hằng số cố định). \\
+    \hline
+    Tín hiệu báo kết quả & Xung done = 1 trong 1 chu kỳ tại ST\_DONE ($\text{CPR} = 20$). & Cờ valid\_out = 1 duy trì liên tục theo luồng mẫu ($\text{CPR} = 1$). \\
+    \hline
+    Chiến lược Reset & Reset đồng bộ toàn bộ FSM, bộ đếm l\_cnt và các thanh ghi trạng thái. & Chỉ reset chuỗi valid\_pipe, lược bỏ reset trên datapath để tối ưu timing. \\
+    \hline
+    Độ phức tạp phần cứng & Logic rẽ nhánh trạng thái và ghép kênh chọn chỉ số lặp phức tạp. & Cấu trúc tuyến tính đồng nhất, dễ mở rộng bằng vòng lặp generate. \\
+    \hline
+    \end{tabularx}
+\end{table}
+
+ 
+
+% \subsubsection{Nguyên lý phép quay}\label{nguyuxean-luxfd-phuxe9p-quay}
+
+% Mỗi tầng thực hiện ba phép cập nhật: $x(i+1) = x(i) - d(i)\cdot y(i)\cdot 2^{-i}$; $y(i+1) = y(i) + d(i)\cdot x(i)\cdot 2^{-i}$; $z(i+1) = z(i) - d(i)\cdot\operatorname{atan}(2^{-i})$. Hướng quay d(i) được xác định từ dấu của góc dư z(i). Các phép nhân với lũy thừa hai được thay bằng dịch bit, trong khi hệ số bù CORDIC K được đưa vào giá trị khởi tạo vector, tránh bộ nhân ở đầu ra.
+
+% Ở pipeline, chỉ số iteration của mỗi tầng là hằng số khi elaboration. Do đó, lượng dịch và hằng số atan tương ứng cũng cố định theo tầng. Ngược lại, iterative cần bộ đếm để chọn lượng dịch và góc quay cho cùng một arithmetic unit. Sự khác biệt này có thể giảm logic lựa chọn trên từng đường quay của pipeline.
+
+% \subsubsection{Cơ chế xử lý song song}\label{cux1a1-chux1ebf-xux1eed-luxfd-song-song}
+
+% Tại một thời điểm, tầng thứ nhất có thể xử lý mẫu mới nhất, trong khi các tầng phía sau xử lý các mẫu đã đến từ những chu kỳ trước. Vì vậy, số phép quay cần thiết cho một mẫu không giảm, nhưng nhiều mẫu được xử lý chồng lấp. Đây là cải thiện về throughput chứ không phải giảm tổng lượng phép toán của từng mẫu.
+
+% Ví dụ, ở chu kỳ ổn định, 16 tầng CORDIC có thể đồng thời thực hiện 16 phép quay thuộc 16 mẫu khác nhau. Trong iterative, một khối quay duy nhất chỉ xử lý một phép quay của một mẫu tại mỗi chu kỳ.
+
+% \subsubsection{Đánh đổi tài nguyên và năng lượng}\label{ux111uxe1nh-ux111ux1ed5i-tuxe0i-nguyuxean-vuxe0-nux103ng-lux1b0ux1ee3ng}
+
+% Fully pipelined nhân bản 16 khối quay và cần thêm các thanh ghi X/Y/Z giữa các tầng. Vì vậy, area, tải clock tree và công suất động có xu hướng tăng so với iterative. Bù lại, mỗi tầng dùng phép dịch cố định, không cần mạng chọn lượng dịch theo bộ đếm như kiến trúc dùng chung một arithmetic unit. Mức tăng area và power thực tế phải xác định bằng synthesis và power analysis.
+
+% \subsection{Thiết kế đường điều khiển và cơ chế điều phối pipeline}\label{thiux1ebft-kux1ebf-ux111ux1b0ux1eddng-ux111iux1ec1u-khiux1ec3n-vuxe0-cux1a1-chux1ebf-ux111iux1ec1u-phux1ed1i-pipeline}
+
+% \subsubsection{Vì sao pipeline không cần FSM tuần tự}\label{vuxec-sao-pipeline-khuxf4ng-cux1ea7n-fsm-tuux1ea7n-tux1ef1}
+
+% Trong iterative, FSM điều khiển các pha IDLE, NORM, RUN và DONE, đồng thời sử dụng bộ đếm để chọn iteration. Trong fully pipelined, các phép quay được bố trí cố định theo không gian, nên không cần FSM chuyển lần lượt qua 16 iteration. Đường điều khiển được đơn giản hóa thành cơ chế theo dõi valid song song với đường dữ liệu.
+
+% \subsubsection{Chuỗi valid 18 tầng}\label{chuux1ed7i-valid-18-tux1ea7ng}
+
+% Mạch điều khiển dùng thanh ghi dịch 18 bit. Mỗi cạnh lên clock, valid\_in được chốt vào bit đầu tiên và các bit valid cũ dịch sang tầng tiếp theo. valid\_out lấy từ bit cuối, nên được căn chỉnh với dữ liệu đã đi qua Stage A, Stage B và 16 tầng quay. Khi rst\_n ở mức thấp tại cạnh clock, chuỗi valid bị xóa, làm mất hiệu lực các giao dịch đang chờ.
+
+% Các thanh ghi datapath không được reset trong RTL hiện tại. Cách làm này có thể giảm nhu cầu reset trên datapath, nhưng yêu cầu hệ thống chỉ sử dụng cos\_out/sin\_out khi valid\_out = 1. Ngoài ra, datapath vẫn cập nhật khi valid\_in = 0; đây là một điểm cần xem xét nếu tối ưu công suất.
+
+% \subsubsection{So sánh điều khiển}\label{so-suxe1nh-ux111iux1ec1u-khiux1ec3n}
+
+% \begin{table}[H]
+% \centering
+% \small
+% \renewcommand{\tabularxcolumn}[1]{m{#1}}
+% \begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}m{4.2cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+% \hline
+% \textbf{Tiêu chí} & \multicolumn{1}{c|}{\textbf{Iterative}} & \multicolumn{1}{c|}{\textbf{Fully Pipelined}} \\
+% \hline
+% Điều phối & FSM + bộ đếm iteration & Valid shift register \\ \hline
+% Nhận dữ liệu & Chỉ khi IDLE & Mỗi clock \\ \hline
+% Lựa chọn phép quay & Theo bộ đếm động & Cố định theo vị trí stage \\ \hline
+% Báo kết quả & done một chu kỳ & valid\_out theo từng mẫu \\ \hline
+% Dừng pipeline & Không có cơ chế stall tổng quát & Không có ready/stall \\ \hline
+% Độ phức tạp điều khiển & Quản lý nhiều trạng thái & Điều phối valid đơn giản hơn \\ \hline
+% \end{tabularx}
+% \end{table}
