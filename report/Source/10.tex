@@ -75,7 +75,7 @@ Ràng buộc xung nhịp & \texttt{sys\_clk\_pin} tại chân \texttt{E3}, $T_{\
 \end{tabularx}
 \end{table}
 
-Giao diện cổng vào/ra của mô-đun đỉnh \texttt{cordic\_top\_nexys7} và các ràng buộc chân cắm vật lý trong \texttt{nexys\_a7\_cordic.xdc} được trích tại Listing~\ref{lst:sec8-top-iface} và Listing~\ref{lst:sec8-top-xdc} (toàn bộ mã nguồn được đặt ở phần \textbf{Phụ lục A.1--A.5}):
+Giao diện cổng vào/ra của mô-đun đỉnh \texttt{cordic\_top\_nexys7} và các ràng buộc chân cắm vật lý trong \texttt{nexys\_a7\_cordic.xdc} được trích tại Listing~\ref{lst:sec8-top-iface} và Listing~\ref{lst:sec8-top-xdc} (toàn bộ mã nguồn được đặt ở phần Phụ lục~\ref{app:rtl}):
 
 \lstinputlisting[
   style=academic,
@@ -94,7 +94,7 @@ Giao diện cổng vào/ra của mô-đun đỉnh \texttt{cordic\_top\_nexys7} v
 
 \subsection{Luồng thực thi giao tiếp FPGA $\leftrightarrow$ Host PC trong quá trình Demo}\label{subsec:sec8-demo-flow}
 
-Khi trình diễn thực tế, kịch bản \texttt{demo\_cordic\_uart.py} trên Host PC giao tiếp với \texttt{top\_wrap} qua cầu USB-UART (\texttt{axi\_uartlite\_0}) ở tốc độ $115{.}200\text{ bps}$, chuẩn khung \texttt{8N1} ($1\text{ bit Start} + 8\text{ bit Data LSB-first} + 1\text{ bit Stop} = 10\text{ bit/byte}$, tương ứng $\approx 86{,}8\,\mu\text{s/byte}$). Toàn bộ dữ liệu trao đổi được đóng gói nhị phân theo thứ tự \textbf{Big-Endian (MSB-first)} gồm \textbf{Downlink 3 byte} và \textbf{Uplink 4 byte} như Bảng~\ref{tab:sec8-uart-frame} và Hình~\ref{fig:sec8-demo-flow}.
+Khi trình diễn thực tế, chương trình demo trên máy tính (mã giả ở Phụ lục~\ref{app:uart-demo}) giao tiếp với \texttt{top\_wrap} qua cầu USB-UART (\texttt{axi\_uartlite\_0}) ở tốc độ $115{.}200\text{ bps}$, chuẩn khung \texttt{8N1} ($1\text{ bit Start} + 8\text{ bit Data LSB-first} + 1\text{ bit Stop} = 10\text{ bit/byte}$, tương ứng $\approx 86{,}8\,\mu\text{s/byte}$). Toàn bộ dữ liệu trao đổi được đóng gói nhị phân theo thứ tự \textbf{Big-Endian (MSB-first)} gồm \textbf{Downlink 3 byte} và \textbf{Uplink 4 byte} như Bảng~\ref{tab:sec8-uart-frame} và Hình~\ref{fig:sec8-demo-flow}.
 
 \begin{table}[htbp]
 \centering

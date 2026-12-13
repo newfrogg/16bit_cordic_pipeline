@@ -54,7 +54,7 @@ Các điểm kỹ thuật trọng tâm trong nhóm $4$ khối dùng chung gồm:
     \item \textbf{Tính hằng số bằng số học thuần lúc \textit{elaboration} (\texttt{cordic\_pkg.sv}):}
     Gói chỉ chứa các hàm hằng được đánh giá hoàn toàn tại thời điểm biên dịch: \texttt{sqrt\_c} tính căn bậc hai qua $40$ bước lặp Newton, \texttt{atan\_rad} tính $\arctan(2^{-i})$ qua $60$ số hạng chuỗi Taylor (riêng $i=0$ trả thẳng $\pi/4$), \texttt{inv\_gain} tích lũy $1/K_N$ và \texttt{fix} lượng tử hóa về số nguyên có dấu. Cách viết thuần số học này loại bỏ sự phụ thuộc vào hàm hệ thống \texttt{\$sqrt}/\texttt{\$atan} (thường bị từ chối trong hàm hằng trên một số trình biên dịch như Questa), đồng thời chuyển toàn bộ bảng góc và hệ số độ lợi thành hằng số nhị phân cố định, không tốn ROM động hay bộ nhân/chia.
 
-    \item \textbf{Giải mã \textit{one-hot} và cắt đường găng chuẩn hóa góc (\texttt{cordic\_norm\_sel.sv} \& \texttt{cordic\_angle\_norm\_pipe.sv}):}
+    \item \textbf{Giải mã \textit{one-hot} và cắt đường găng chuẩn hóa góc}\par
     Trong \texttt{cordic\_norm\_sel.sv}, vòng lặp \texttt{generate} sinh song song \texttt{K\_MAX} cặp bộ so sánh trên độ rộng mở rộng $\texttt{CW} = \texttt{IN\_W} + 2$ với các ngưỡng $\pm(2j-1)\pi$ (ở cấu hình mặc định $\pm 4\text{ rad}$, $\texttt{K\_MAX} = 1$). Do chuỗi ngưỡng tăng đơn điệu, chỉ số $j$ lớn nhất bị vượt được phát hiện trực tiếp bằng điều kiện \textit{one-hot} (\texttt{gt[j] \& $\sim$gt[j+1]} và tương tự cho nhánh âm) rồi gộp qua cây OR (\texttt{adj |= term[k]}), tránh chuỗi dồn kênh ưu tiên dài nhiều tầng. Tiếp đó, \texttt{cordic\_angle\_norm\_pipe.sv} đặt một tầng thanh ghi chốt \texttt{adj\_q}/\texttt{ang\_q} ngay giữa mạch chọn hằng số và phép trừ $\texttt{ang\_q} - \texttt{adj\_q}$ (tận dụng tính chất trừ modulo $2^{\texttt{OUT\_W}}$ của số bù hai), còn thanh ghi \texttt{t\_q} ở lõi đỉnh chốt kết quả ở chu kỳ kế tiếp. Cách chia đôi này giúp cả hai nửa đều có biên định thời lớn; khi tổng hợp OOC trên Artix-7, \texttt{u\_norm} chỉ chiếm $36\text{ LUT}$ và $19\text{ FF}$.
 
     \item \textbf{Tầng vi xoay thuần tổ hợp không mang trạng thái (\texttt{cordic\_rot\_stage.sv}):}
@@ -62,7 +62,7 @@ Các điểm kỹ thuật trọng tâm trong nhóm $4$ khối dùng chung gồm:
 \end{itemize}
 
 % ------------------------------------------------------------------------------
-\subsection{Hiện thực RTL lõi lặp tuần tự cordic\_sin\_cos.sv}
+\subsection{Hiện thực RTL lõi lặp tuần tự}
 \label{subsec:sec6-baseline}
 % ------------------------------------------------------------------------------
 
@@ -99,7 +99,7 @@ Bốn đặc điểm thiết kế RTL cốt lõi của \texttt{cordic\_sin\_cos.
 \end{itemize}
 
 % ------------------------------------------------------------------------------
-\subsection{Hiện thực RTL lõi đường ống tham số hóa (\texttt{cordic\_sin\_cos\_pipelined.sv})}
+\subsection{Hiện thực RTL lõi đường ống tham số hóa}
 \label{subsec:sec6-pipeline}
 % ------------------------------------------------------------------------------
 

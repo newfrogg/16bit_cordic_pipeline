@@ -58,7 +58,7 @@ Do tính hội tụ nhanh của chuỗi tích, khi $N$ đủ lớn, $A_N$ tiến
     K_N = \frac{1}{A_N} = \prod_{i=0}^{N-1} \frac{1}{\sqrt{1 + 2^{-2i}}}
 \end{equation}
 
-Với cấu hình chuẩn $N = 14$ ($i = 0, 1, \dots, 13$) được lựa chọn trong đề tài, các hằng số này đạt giá trị:$$A_{14} \approx 1.646760 \qquad \text{và} \qquad K_{14} \approx 0.607253$$
+Với cấu hình chuẩn $N = 14$ ($i = 0, 1, \dots, 13$) được lựa chọn trong đề tài, các hằng số này đạt giá trị:$$A_{14} \approx 1{,}646760 \qquad \text{và} \qquad K_{14} \approx 0{,}607253$$
 
 Khi góc đầu vào $Z_0$ nằm trong miền hội tụ của thuật toán, sau $N$ bước lặp theo (3.6) và (3.7), trạng thái ngõ ra của CORDIC ở chế độ Rotation Mode hội tụ về:
 
@@ -78,7 +78,7 @@ Với $A_N \cdot K_N = 1$, ngõ ra sau $N$ bước lặp cho trực tiếp kết
     \begin{cases} X_N \approx \cos\theta \\ Y_N \approx \sin\theta \\ Z_N \approx 0 \end{cases}
 \end{equation}
 
-Trên biểu diễn số chấm tĩnh chuẩn ngõ ra Q2.14 ($2^{14} = 16384$), hằng số khởi tạo $K_{14} \approx 0.607253$ tương ứng với giá trị nguyên lượng tử hóa $9949$ (0x26DD).
+Trên biểu diễn số chấm tĩnh chuẩn ngõ ra Q2.14 ($2^{14} = 16{.}384$), hằng số khởi tạo $K_{14} \approx 0{,}607253$ tương ứng với giá trị nguyên lượng tử hóa $9{.}949$ (0x26DD).
 
 \subsection{Mở rộng miền hội tụ ra toàn vòng tròn lượng giác}
 
@@ -96,11 +96,11 @@ Với dãy góc $\alpha_i = \arctan(2^{-i})$, điều kiện này luôn được
     \vert{}\theta\vert{} \le \theta_{\max} = \sum_{i=0}^{N-1} \arctan(2^{-i})
 \end{equation}
 
-Với cấu hình $N = 14$, miền hội tụ tự nhiên đạt $\theta_{\max} \approx 1.743165\text{ rad} \approx 99.88^\circ$ (khi $N \to \infty$, $\theta_{\max} \approx 1.743287\text{ rad} \approx 99.88^\circ$). Nếu góc ngõ vào vượt ra ngoài khoảng $[-99.88^\circ, +99.88^\circ]$, góc dư $Z_N$ không thể hội tụ về $0$ và kết quả tính $\sin\theta, \cos\theta$ sẽ sai lệch. Để lõi phần cứng tính toán chính xác trên toàn bộ vòng tròn lượng giác và xử lý hợp lệ mọi giá trị góc đầu vào ở định dạng Q3.13, quy trình tiền xử lý hai bước (tương ứng các bước chuẩn hóa chu kỳ và xoay trước góc phần tư nêu ở Mục 2.1 và Stage B ở Chương 5) được áp dụng trước khi đưa dữ liệu vào chuỗi lặp vi xoay.
+Với cấu hình $N = 14$, miền hội tụ tự nhiên đạt $\theta_{\max} \approx 1{,}743165\text{ rad} \approx 99{,}88^\circ$ (khi $N \to \infty$, $\theta_{\max} \approx 1{,}743287\text{ rad} \approx 99{,}88^\circ$). Nếu góc ngõ vào vượt ra ngoài khoảng $[-99{,}88^\circ, +99{,}88^\circ]$, góc dư $Z_N$ không thể hội tụ về $0$ và kết quả tính $\sin\theta, \cos\theta$ sẽ sai lệch. Để lõi phần cứng tính toán chính xác trên toàn bộ vòng tròn lượng giác và xử lý hợp lệ mọi giá trị góc đầu vào ở định dạng Q3.13, quy trình tiền xử lý hai bước (tương ứng các bước chuẩn hóa chu kỳ và xoay trước góc phần tư nêu ở Mục 2.1 và Stage B ở Chương 5) được áp dụng trước khi đưa dữ liệu vào chuỗi lặp vi xoay.
 
 \subsubsection{Chuẩn hóa chu kỳ góc về $[-\pi, +\pi)$}
 
-Định dạng góc đầu vào $\theta_{\text{in}}$ trong hệ thống là số chấm tĩnh có dấu Q3.13 (16 bit), có miền biểu diễn $[-4, +4 - 2^{-13}]\text{ rad}$. Vì $4 < 2\pi \approx 6.2832\text{ rad}$, mọi giá trị hợp lệ của $\theta_{\text{in}}$ chỉ lệch khỏi khoảng cơ sở $[-\pi, +\pi)$ tối đa một chu kỳ $2\pi$. Do đó, phép chuẩn hóa chu kỳ chỉ cần thực hiện phép cộng hoặc trừ hằng số $2\pi$ với $k \in \{-1, 0, +1\}$:
+Định dạng góc đầu vào $\theta_{\text{in}}$ trong hệ thống là số chấm tĩnh có dấu Q3.13 (16 bit), có miền biểu diễn $[-4, +4 - 2^{-13}]\text{ rad}$. Vì $4 < 2\pi \approx 6{,}2832\text{ rad}$, mọi giá trị hợp lệ của $\theta_{\text{in}}$ chỉ lệch khỏi khoảng cơ sở $[-\pi, +\pi)$ tối đa một chu kỳ $2\pi$. Do đó, phép chuẩn hóa chu kỳ chỉ cần thực hiện phép cộng hoặc trừ hằng số $2\pi$ với $k \in \{-1, 0, +1\}$:
 
 \begin{equation}
     \theta = \theta_{\text{in}} + 2\pi \cdot k = \begin{cases} \theta_{\text{in}} - 2\pi, & \text{nếu } \theta_{\text{in}} \ge +\pi \quad (k = -1) \\ \theta_{\text{in}} + 2\pi, & \text{nếu } \theta_{\text{in}} < -\pi \quad (k = +1) \\ \theta_{\text{in}}, & \text{nếu } -\pi \le \theta_{\text{in}} < +\pi \quad (k = 0) \end{cases}
@@ -110,7 +110,7 @@ Do tính tuần hoàn chu kỳ $2\pi$ của hàm lượng giác, ta luôn có $\
 
 \subsubsection{Tiền quay góc phần tư $\pm \frac{\pi}{2}$}
 
-Sau bước (3.15), góc $\theta \in [-\pi, +\pi)$ vẫn vượt ra ngoài miền hội tụ $[-99.88^\circ, +99.88^\circ]$ tại các góc phần tư II và III. Thay vì xử lý phức tạp ở hậu kỳ, ta xoay trước góc phần tư $\pm \frac{\pi}{2}$ để đưa góc làm việc $Z_0$ về hoàn toàn trong đoạn $[-\frac{\pi}{2}, +\frac{\pi}{2}] \subset [-99.88^\circ, +99.88^\circ]$ thông qua các đồng nhất thức lượng giác chính xác:
+Sau bước (3.15), góc $\theta \in [-\pi, +\pi)$ vẫn vượt ra ngoài miền hội tụ $[-99{,}88^\circ, +99{,}88^\circ]$ tại các góc phần tư II và III. Thay vì xử lý phức tạp ở hậu kỳ, ta xoay trước góc phần tư $\pm \frac{\pi}{2}$ để đưa góc làm việc $Z_0$ về hoàn toàn trong đoạn $[-\frac{\pi}{2}, +\frac{\pi}{2}] \subset [-99{,}88^\circ, +99{,}88^\circ]$ thông qua các đồng nhất thức lượng giác chính xác:
 
 \begin{itemize}
     \item Trường hợp $\theta \in (\frac{\pi}{2}, +\pi)$: Đặt $\theta' = \theta - \frac{\pi}{2} \in (0, \frac{\pi}{2})$. Khi đó $\cos\theta = -\sin\theta'$ và $\sin\theta = \cos\theta'$. Khởi tạo $(X_0, Y_0) = (0, +K_N)$ (tương ứng với việc đặt sẵn vectơ $(K_N, 0)$ ở góc $+\frac{\pi}{2}$) và $Z_0 = \theta'$, thay vào (3.11) thu được $X_N \approx -\sin\theta' = \cos\theta$ và $Y_N \approx \cos\theta' = \sin\theta$.
@@ -149,7 +149,7 @@ Quy tắc khởi tạo cho toàn bộ miền $[-\pi, +\pi)$ được tổng hợ
 
 \subsubsection{Bảng hằng số góc vi xoay $\alpha_i = \arctan(2^{-i})$}
 
-Trong thiết kế phần cứng, các hằng số góc $\alpha_i$ được tính toán trước và lưu cố định dưới dạng bảng tra (LUT/ROM hằng số). Bảng \ref{tab:atan_constants} liệt kê đầy đủ 14 hằng số góc ứng với cấu hình chuẩn $N = 14$ ($i = 0 \dots 13$) cùng giá trị lượng tử hóa trên định dạng đầu vào Q3.13 ($2^{13} = 8192$). \vspace{5mm}
+Trong thiết kế phần cứng, các hằng số góc $\alpha_i$ được tính toán trước và lưu cố định dưới dạng bảng tra (LUT/ROM hằng số). Bảng \ref{tab:atan_constants} liệt kê đầy đủ 14 hằng số góc ứng với cấu hình chuẩn $N = 14$ ($i = 0 \dots 13$) cùng giá trị lượng tử hóa trên định dạng đầu vào Q3.13 ($2^{13} = 8{.}192$). \vspace{5mm}
 
 % \textbf{Bảng 3.2. Bảng hằng số góc vi xoay $\alpha_i = \arctan(2^{-i})$ cho cấu hình chuẩn $N = 14$}
 
@@ -169,33 +169,33 @@ Trong thiết kế phần cứng, các hằng số góc $\alpha_i$ được tín
      \hline
      \textbf{Bước $i$} & \textbf{$\tan(\alpha_i) = 2^{-i}$} & \textbf{$\alpha_i$ (rad)} & \textbf{$\alpha_i$ (độ)} & \textbf{Q3.13 (Thập phân)} & \multicolumn{1}{c|}{\textbf{Q3.13 (Hex)}} \\
      \hline
-     0 & $2^{0} = 1$ & $0.785398$ & $45.0000^\circ$ & $6434$ & 0x1922 \\
+     0 & $2^{0} = 1$ & $0{,}785398$ & $45{,}0000^\circ$ & $6{.}434$ & 0x1922 \\
     \hline
-     1 & $2^{-1}$ & $0.463648$ & $26.5651^\circ$ & $3798$ & 0x0ED6 \\
+     1 & $2^{-1}$ & $0{,}463648$ & $26{,}5651^\circ$ & $3{.}798$ & 0x0ED6 \\
     \hline
-     2 & $2^{-2}$ & $0.244979$ & $14.0362^\circ$ & $2007$ & 0x07D7 \\
+     2 & $2^{-2}$ & $0{,}244979$ & $14{,}0362^\circ$ & $2007$ & 0x07D7 \\
     \hline
-     3 & $2^{-3}$ & $0.124355$ & $7.1250^\circ$ & $1019$ & 0x03FB \\
+     3 & $2^{-3}$ & $0{,}124355$ & $7{,}1250^\circ$ & $1{.}019$ & 0x03FB \\
     \hline
-     4 & $2^{-4}$ & $0.062419$ & $3.5763^\circ$ & $511$ & 0x01FF \\
+     4 & $2^{-4}$ & $0{,}062419$ & $3{,}5763^\circ$ & $511$ & 0x01FF \\
     \hline
-     5 & $2^{-5}$ & $0.031240$ & $1.7899^\circ$ & $256$ & 0x0100 \\
+     5 & $2^{-5}$ & $0{,}031240$ & $1{,}7899^\circ$ & $256$ & 0x0100 \\
     \hline
-     6 & $2^{-6}$ & $0.015624$ & $0.8952^\circ$ & $128$ & 0x0080 \\
+     6 & $2^{-6}$ & $0{,}015624$ & $0{,}8952^\circ$ & $128$ & 0x0080 \\
     \hline
-     7 & $2^{-7}$ & $0.007812$ & $0.4476^\circ$ & $64$ & 0x0040 \\
+     7 & $2^{-7}$ & $0{,}007812$ & $0{,}4476^\circ$ & $64$ & 0x0040 \\
     \hline
-     8 & $2^{-8}$ & $0.003906$ & $0.2238^\circ$ & $32$ & 0x0020 \\
+     8 & $2^{-8}$ & $0{,}003906$ & $0{,}2238^\circ$ & $32$ & 0x0020 \\
     \hline
-     9 & $2^{-9}$ & $0.001953$ & $0.1119^\circ$ & $16$ & 0x0010 \\
+     9 & $2^{-9}$ & $0{,}001953$ & $0{,}1119^\circ$ & $16$ & 0x0010 \\
     \hline
-     10 & $2^{-10}$ & $0.000977$ & $0.0560^\circ$ & $8$ & 0x0008 \\
+     10 & $2^{-10}$ & $0{,}000977$ & $0{,}0560^\circ$ & $8$ & 0x0008 \\
     \hline
-     11 & $2^{-11}$ & $0.000488$ & $0.0280^\circ$ & $4$ & 0x0004 \\
+     11 & $2^{-11}$ & $0{,}000488$ & $0{,}0280^\circ$ & $4$ & 0x0004 \\
     \hline
-     12 & $2^{-12}$ & $0.000244$ & $0.0140^\circ$ & $2$ & 0x0002 \\
+     12 & $2^{-12}$ & $0{,}000244$ & $0{,}0140^\circ$ & $2$ & 0x0002 \\
     \hline
-     13 & $2^{-13}$ & $0.000122$ & $0.0070^\circ$ & $1$ & 0x0001 \\
+     13 & $2^{-13}$ & $0{,}000122$ & $0{,}0070^\circ$ & $1$ & 0x0001 \\
     \hline    
     \end{tabularx}
 \end{table}
@@ -219,7 +219,7 @@ Khai triển Taylor bậc nhất quanh góc thực $\theta$ với sai số góc 
     \end{aligned}
 \end{equation}
 
-Như vậy, mỗi khi tăng thêm 1 vòng lặp, sai số xấp xỉ giảm đi một nửa (tương đương tăng thêm 1 bit độ chính xác, hay khoảng $6.02\text{ dB}$ tỷ số tín hiệu trên nhiễu). Với $N = 14$, cận trên sai số xấp xỉ góc dư đạt $2^{-13} \approx 1.22 \times 10^{-4}$ (tương đương $2\text{ LSB}$ ở định dạng ngõ ra Q2.14, nơi $1\text{ LSB} = 2^{-14} \approx 6.10 \times 10^{-5}$).
+Như vậy, mỗi khi tăng thêm 1 vòng lặp, sai số xấp xỉ giảm đi một nửa (tương đương tăng thêm 1 bit độ chính xác, hay khoảng $6{,}02\text{ dB}$ tỷ số tín hiệu trên nhiễu). Với $N = 14$, cận trên sai số xấp xỉ góc dư đạt $2^{-13} \approx 1{,}22 \times 10^{-4}$ (tương đương $2\text{ LSB}$ ở định dạng ngõ ra Q2.14, nơi $1\text{ LSB} = 2^{-14} \approx 6{,}10 \times 10^{-5}$).
 
 \subsubsection{Sai số lượng tử hóa và cắt cụt (Quantization \& Truncation Error)}
 
@@ -238,7 +238,7 @@ Ngay cả khi $N$ đủ lớn để sai số xấp xỉ trở nên không đáng
 \begin{itemize}
     \item Mở rộng bit bảo vệ (GUARD bits): Chiều rộng phần thập phân của các đường dữ liệu nội bộ $X, Y, Z$ được mở rộng thêm $G$ bit về phía LSB. Về mặt toán học, để sai số tích lũy qua $N$ tầng lặp nhỏ hơn $1\text{ LSB}$ của ngõ ra, số bit bảo vệ cần thỏa mãn điều kiện $G \ge \lceil \log_2 N \rceil$. Với $N = 14$, giá trị $G \ge 4$ giúp đẩy toàn bộ sàn nhiễu cắt cụt xuống sâu dưới ngưỡng $1\text{ LSB}$ của chuẩn Q2.14.
 
-    \item Làm tròn round-half-up ở tầng xuất dữ liệu: Khi thu hẹp kết quả từ độ rộng nội bộ có GUARD bit về định dạng ngõ ra Q2.14, thay vì cắt bỏ trực tiếp $G$ bit thấp (gây sai số tối đa $1\text{ LSB}$ và tạo độ lệch âm có hệ thống — DC bias), mạch thực hiện cộng thêm $2^{G-1}$ trước khi dịch phải $G$ bit. Kỹ thuật làm tròn này giảm sai số lượng tử hóa ngõ ra xuống tối đa $0.5\text{ LSB}$ và loại bỏ sai lệch trung bình.
+    \item Làm tròn round-half-up ở tầng xuất dữ liệu: Khi thu hẹp kết quả từ độ rộng nội bộ có GUARD bit về định dạng ngõ ra Q2.14, thay vì cắt bỏ trực tiếp $G$ bit thấp (gây sai số tối đa $1\text{ LSB}$ và tạo độ lệch âm có hệ thống — DC bias), mạch thực hiện cộng thêm $2^{G-1}$ trước khi dịch phải $G$ bit. Kỹ thuật làm tròn này giảm sai số lượng tử hóa ngõ ra xuống tối đa $0{,}5\text{ LSB}$ và loại bỏ sai lệch trung bình.
 \end{itemize}
 
 Trong thực tế thiết kế (Chương 10), cấu hình \(G = 2\) được lựa chọn như điểm cân bằng tối ưu: tuy sai số cực đại \(\text{WCE}\) đạt \(3,55\text{ LSB}\), nhưng sai số trung bình toàn miền đã giảm xuống dưới ngưỡng yêu cầu (\(\text{MED} = 0,795\text{ LSB} < 1\text{ LSB}\)) mà không làm tăng thêm độ rộng bộ cộng.
@@ -271,7 +271,7 @@ Theo phương trình hội tụ tổng quát (3.10), bằng cách nạp trực t
 \end{aligned}
 \end{equation}
 
-Cách làm này loại bỏ hoàn toàn 4 bộ nhân tốc độ cao của bộ trộn tần phức truyền thống. Do ngõ ra mang theo hệ số khuếch đại cố định $A_N \approx 1.646760$, hệ thống chỉ cần bù hệ số $K_N = 1/A_N$ tại khâu khuếch đại tuyến tính sẵn có hoặc tiền nhân trên tín hiệu $(I, Q)$ đầu vào.
+Cách làm này loại bỏ hoàn toàn 4 bộ nhân tốc độ cao của bộ trộn tần phức truyền thống. Do ngõ ra mang theo hệ số khuếch đại cố định $A_N \approx 1{,}646760$, hệ thống chỉ cần bù hệ số $K_N = 1/A_N$ tại khâu khuếch đại tuyến tính sẵn có hoặc tiền nhân trên tín hiệu $(I, Q)$ đầu vào.
 
 \subsubsection{Điều khiển tựa theo từ thông rô-to (FOC – Field-Oriented Control)}
 

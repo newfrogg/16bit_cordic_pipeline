@@ -302,7 +302,7 @@
     \input{Source/8}
 
 \newpage
-\section{Đánh giá hiệu năng và công suất}
+\section{Đánh giá độ chính xác}
     \input{Source/9}
 
 % \newpage
@@ -377,86 +377,117 @@ J.~Li, J.~Fang, B.~Li, and Y.~Zhao, ``Study of CORDIC algorithm based on FPGA,''
 \end{thebibliography}
 
 % ----------------------------------------------------------
-% Phụ lục: Toàn bộ mã nguồn và ràng buộc dự án Vivado
-\newpage
+\clearpage
 \appendix
-\section*{Phụ lục: Toàn bộ mã nguồn dự án Vivado và chương trình Demo UART}
-\addcontentsline{toc}{section}{Phụ lục: Toàn bộ mã nguồn dự án Vivado và chương trình Demo UART}
+\section{Phụ lục}
+\subsection{RTL/XDC}
+\label{app:rtl}
+Thư mục \texttt{EE5427/EE5427} gồm bảy tệp RTL và ba testbench ở Mục~\ref{app:tb}. Hai lõi dùng chung các khối số học nhưng nhận dữ liệu theo hai cách khác nhau.
+\begin{itemize}[leftmargin=*,nosep]
+\item Lõi tuần tự dùng tín hiệu \texttt{start}, \texttt{busy} và \texttt{done}.
+\item Lõi pipeline dùng \texttt{valid\_in} và \texttt{valid\_out} để đánh dấu mẫu hợp lệ.
+\end{itemize}
 
-Phần phụ lục này tổng hợp đầy đủ 7 tệp mã nguồn SystemVerilog tổng hợp được (\texttt{sources\_1}), 1 tệp ràng buộc vật lý (\texttt{constrs\_1}) trong dự án Vivado \texttt{cordic\_project.xpr} triển khai trên bo mạch Digilent Nexys A7-100T, và chương trình Python điều khiển kiểm chứng qua UART trên Host PC (\texttt{demo\_cordic\_uart.py}).
-
-\subsection*{A.1. Gói hằng số và hàm chuyển đổi dấu phẩy tĩnh (\texttt{cordic\_pkg.sv})}
+\subsubsection*{Gói hằng số và hàm chuyển đổi dấu phẩy tĩnh (\texttt{cordic\_pkg.sv})}
 \safeinputlisting[
   style=academic,
   language=Verilog,
   caption={Mã nguồn \texttt{cordic\_pkg.sv} định nghĩa hằng số $\pi$ và hàm chuyển đổi dấu phẩy tĩnh.},
   label={lst:app-cordic-pkg}
-]{../cordic_pipelined/R2p0/rtl/cordic_pkg.sv}
+]{EE5427/EE5427/rtl/cordic_pkg.sv}
 
-\subsection*{A.2. Bộ chọn hiệu chỉnh chuẩn hóa góc (\texttt{cordic\_norm\_sel.sv})}
+\subsubsection*{Bộ chọn hiệu chỉnh chuẩn hóa góc (\texttt{cordic\_norm\_sel.sv})}
 \safeinputlisting[
   style=academic,
   language=Verilog,
   caption={Mã nguồn \texttt{cordic\_norm\_sel.sv} chọn lượng bù chuẩn hóa góc tổ hợp.},
   label={lst:app-norm-sel}
-]{../cordic_pipelined/R2p0/rtl/cordic_norm_sel.sv}
+]{EE5427/EE5427/rtl/cordic_norm_sel.sv}
 
-\subsection*{A.3. Đường ống chuẩn hóa góc đầu vào (\texttt{cordic\_angle\_norm\_pipe.sv})}
+\subsubsection*{Đường ống chuẩn hóa góc đầu vào (\texttt{cordic\_angle\_norm\_pipe.sv})}
 \safeinputlisting[
   style=academic,
   language=Verilog,
   caption={Mã nguồn \texttt{cordic\_angle\_norm\_pipe.sv} chuẩn hóa góc về {$[-\pi, +\pi]$} qua 1 tầng thanh ghi.},
   label={lst:app-angle-norm}
-]{../cordic_pipelined/R2p0/rtl/cordic_angle_norm_pipe.sv}
+]{EE5427/EE5427/rtl/cordic_angle_norm_pipe.sv}
 
-\subsection*{A.4. Tầng vi xoay CORDIC cơ sở (\texttt{cordic\_rot\_stage.sv})}
+\subsubsection*{Tầng vi xoay CORDIC cơ sở (\texttt{cordic\_rot\_stage.sv})}
 \safeinputlisting[
   style=academic,
   language=Verilog,
   caption={Mã nguồn \texttt{cordic\_rot\_stage.sv} thực hiện một bước vi xoay CORDIC chế độ Rotation.},
   label={lst:app-rot-stage}
-]{../cordic_pipelined/R2p0/rtl/cordic_rot_stage.sv}
+]{EE5427/EE5427/rtl/cordic_rot_stage.sv}
 
-\subsection*{A.5. Lõi đường ống xoay CORDIC (\texttt{cordic\_core\_pipe.sv})}
+\subsubsection*{Lõi đường ống xoay CORDIC (\texttt{cordic\_core\_pipe.sv})}
 \safeinputlisting[
   style=academic,
   language=Verilog,
   caption={Mã nguồn \texttt{cordic\_core\_pipe.sv} ghép nối tiếp các tầng vi xoay theo tham số \texttt{PIPE\_STEP}.},
   label={lst:app-core-pipe}
-]{../cordic_pipelined/R2p0/rtl/cordic_core_pipe.sv}
+]{EE5427/EE5427/rtl/cordic_core_pipe.sv}
 
-\subsection*{A.6. Lõi CORDIC pipelined}
+\subsubsection*{Lõi CORDIC pipelined}
 \safeinputlisting[
   style=academic,
   language=Verilog,
   caption={Mã nguồn \texttt{cordic\_sin\_cos\_pipelined.sv} tích hợp chuẩn hóa góc, lõi đường ống và làm tròn ngõ ra.},
   label={lst:app-cordic-pipe}
-]{../cordic_pipelined/R2p0/rtl/cordic_sin_cos_pipelined.sv}
+]{EE5427/EE5427/rtl/cordic_sin_cos_pipelined.sv}
 
-\subsection*{A.7. Mô-đun đỉnh Top FPGA Design (\texttt{cordic\_top\_nexys7})}
+\subsubsection*{Lõi CORDIC tuần tự}
+\lstinputlisting[style=academic,language=Verilog,caption={\texttt{cordic\_sin\_cos.sv}}]{EE5427/EE5427/rtl/cordic_sin_cos.sv}
+
+\subsubsection*{Mô-đun đỉnh Top FPGA Design (\texttt{cordic\_top\_nexys7})}
+Mô-đun đỉnh và tệp XDC lấy từ thư mục \texttt{cordic/} của dự án. Mô-đun đỉnh này gọi \texttt{cordic\_pipeline}. Để mô phỏng trực tiếp lõi \texttt{cordic\_sin\_cos\_pipelined}, nhóm dùng testbench ở Mục~\ref{app:tb}.
 \safeinputlisting[
   style=academic,
   language=Verilog,
-  linerange={19-357},
-  firstnumber=19,
   caption={Mã nguồn SystemVerilog đầy đủ của mô-đun đỉnh \texttt{cordic\_top\_nexys7}.},
   label={lst:app-top-sv}
-]{../cordic_pipelined/R2p0/rtl/cordic_top_nexys7_v2.sv}
+]{../cordic/rtl/top/cordic_top_nexys7.sv}
 
-\subsection*{A.8. Tệp ràng buộc chân cắm và xung nhịp (\texttt{nexys\_a7\_cordic.xdc})}
+\subsubsection*{Tệp ràng buộc chân cắm và xung nhịp (\texttt{nexys\_a7\_cordic.xdc})}
 \safeinputlisting[
   style=academic,
   caption={Tệp ràng buộc vật lý \texttt{nexys\_a7\_cordic.xdc} cho Nexys A7-100T.},
   label={lst:app-top-xdc}
-]{../cordic_pipelined/R2p0/xdc/nexys_a7_cordic.xdc}
+]{../cordic/xdc/nexys_a7_cordic.xdc}
 
-\subsection*{A.9. Chương trình demo UART (\texttt{demo\_cordic\_uart.py})}
-\safeinputlisting[
-  style=academic,
-  language=Python,
-  literate={θ}{{$\theta$}}1 {π}{{$\pi$}}1 {—}{{---}}1,
-  caption={Mã nguồn Python \texttt{demo\_cordic\_uart.py} điều khiển giao tiếp UART (Mode 1 AUTO và Mode 2 MANUAL) trên Host PC.},
-  label={lst:app-demo-py}
-]{../demo_cordic_uart.py}
+\clearpage
+\subsection{Testbench (TB)}
+\label{app:tb}
+\subsubsection*{Kiểm tra lõi tuần tự}
+\lstinputlisting[style=academic,language=Verilog,caption={\texttt{tb\_cordic\_sin\_cos.sv}}]{EE5427/EE5427/tb/tb_cordic_sin_cos.sv}
+
+\subsubsection*{Kiểm tra lõi pipeline}
+\lstinputlisting[style=academic,language=Verilog,caption={\texttt{tb\_cordic\_sin\_cos\_pipelined.sv}}]{EE5427/EE5427/tb/tb_cordic_sin_cos_pipelined.sv}
+
+\subsubsection*{Đo sai số và độ trễ của hai lõi}
+\lstinputlisting[style=academic,language=Verilog,caption={\texttt{tb\_cordic\_error.sv}}]{EE5427/EE5427/tb/tb_cordic_error.sv}
+
+\clearpage
+\subsection{Demo FPGA (mã giả)}
+\label{app:uart-demo}
+\noindent\textbf{Tính một cặp cos và sin với góc $\theta$ (radian)}
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item Nếu $\theta$ vượt miền biểu diễn Q3.13, đưa góc về $[-\pi,\pi]$.
+    \item $q \gets \mathrm{round}(\theta \cdot 2^{13})$. Gửi lần lượt \texttt{01}, byte cao và byte thấp của $q$.
+    \item Chờ 4 byte. Nếu hết thời gian chờ mà chưa nhận đủ, trả về lỗi.
+    \item Đọc hai số nguyên có dấu 16 bit, byte cao trước. Hai byte đầu cho $C$, hai byte sau cho $S$.
+    \item Trả về $(C/2^{14}, S/2^{14})$ và góc đã lượng tử hóa $\theta_q=q/2^{13}$.
+\end{enumerate}
+
+\noindent\textbf{Điều khiển trên máy tính}
+\begin{enumerate}[leftmargin=*,itemsep=3pt]
+    \item Mở cổng UART ở $115\,200$ bit/s, cấu hình \texttt{8N1}.
+    \item Lặp cho đến khi người dùng chọn thoát.
+    \begin{itemize}[leftmargin=*,itemsep=3pt]
+        \item \textbf{AUTO.} Với $i=0,\ldots,2047$, gọi thủ tục trên cho $\theta=-\pi+2\pi i/2047$. Nếu gặp lỗi, dừng quét. Với mỗi kết quả hợp lệ, so sánh với $\cos(\theta_q)$ và $\sin(\theta_q)$, cập nhật sai số và đồ thị.
+        \item \textbf{MANUAL.} Lặp đến khi người dùng quay lại menu. Nhập góc, đổi sang radian nếu cần, gọi thủ tục trên và hiển thị kết quả hoặc báo lỗi.
+    \end{itemize}
+    \item Khi thoát, gửi \texttt{00 00 00} để xóa cờ hoàn tất rồi đóng cổng UART.
+\end{enumerate}
 
 \end{document}

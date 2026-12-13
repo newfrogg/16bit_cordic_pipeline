@@ -3,14 +3,15 @@
 % Phạm vi: Kết quả chạy thực tế trên phần cứng của Top FPGA Wrapper (top_wrap)
 % ==============================================================================
 
-\noindent\textbf{Phạm vi thực nghiệm:} Chương này ghi lại toàn bộ kết quả chạy kiểm chứng thực tế trên phần cứng của hệ thống \textbf{Top FPGA Wrapper} (\texttt{top\_wrap}: \texttt{cordic\_top\_nexys7.bit}) trên bo mạch \textbf{Digilent Nexys A7-100T} thông qua giao tiếp USB-UART với chương trình điều khiển \texttt{demo\_cordic\_uart.py}.
+\label{sec:fpga-exp}
+\noindent\textbf{Phạm vi thực nghiệm:} Chương này ghi lại toàn bộ kết quả chạy kiểm chứng thực tế trên phần cứng của hệ thống \textbf{Top FPGA Wrapper} (\texttt{top\_wrap}: \texttt{cordic\_top\_nexys7.bit}) trên bo mạch \textbf{Digilent Nexys A7-100T} thông qua giao tiếp USB-UART với chương trình demo trên máy tính. Phụ lục~\ref{app:uart-demo} trình bày mã giả cho hai chế độ AUTO và MANUAL.
 
 % ------------------------------------------------------------------------------
 \subsection{Thiết lập thí nghiệm và kiểm chứng kết nối phần cứng}
 \label{subsec:sec11-setup}
 % ------------------------------------------------------------------------------
 
-Hệ thống được nạp tệp bitstream ($3{.}825{.}902\text{ byte}$) từ Mục~\ref{sec:top-impl} lên FPGA \texttt{XC7A100T-1CSG324C} và vận hành ở xung nhịp hệ thống $100\text{ MHz}$ theo luồng giao tiếp ở Mục~\ref{subsec:sec8-demo-flow}:
+Hệ thống được nạp tệp bitstream ($3{.}825{.}902\text{ byte}$) của mô-đun \texttt{cordic\_top\_nexys7} lên FPGA \texttt{XC7A100T-1CSG324C} và vận hành ở xung nhịp hệ thống $100\text{ MHz}$ theo sơ đồ ở Hình~\ref{fig:sec2-system_architecture}:
 \begin{itemize}[leftmargin=*, itemsep=2pt]
     \item \textbf{Kết nối vật lý:} 
     \begin{enumerate}
@@ -62,8 +63,8 @@ Bảng~\ref{tab:sec11-auto-metrics} tổng hợp các chỉ số sai số thực
 \hline
 \textbf{Kênh đo thực tế} & \textbf{Số mẫu} & \textbf{WCE (abs / LSB)} & \textbf{MED (abs / LSB)} & \textbf{NMED} & \textbf{MRED} & \textbf{eff\_bits} \\
 \hline
-Kênh $\sin(\theta)$ & 2\,048 & $1.861\times 10^{-4}$ / 3.049 & $4.83\times 10^{-5}$ / 0.791 & $2.42\times 10^{-5}$ & $2.612\times 10^{-4}$ & 12.39 \\ \hline
-Kênh $\cos(\theta)$ & 2\,048 & $1.724\times 10^{-4}$ / 2.825 & $4.92\times 10^{-5}$ / 0.806 & $2.46\times 10^{-5}$ & $3.969\times 10^{-4}$ & 12.50 \\ \hline
+Kênh $\sin(\theta)$ & 2{.}048 & $1{,}861\times 10^{-4}$ / 3{,}049 & $4{,}83\times 10^{-5}$ / 0{,}791 & $2{,}42\times 10^{-5}$ & $2{,}612\times 10^{-4}$ & 12{,}39 \\ \hline
+Kênh $\cos(\theta)$ & 2{.}048 & $1{,}724\times 10^{-4}$ / 2{,}825 & $4{,}92\times 10^{-5}$ / 0{,}806 & $2{,}46\times 10^{-5}$ & $3{,}969\times 10^{-4}$ & 12{,}50 \\ \hline
 
 \end{tabular}%
 }

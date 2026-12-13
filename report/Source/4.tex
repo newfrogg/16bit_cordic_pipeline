@@ -87,7 +87,7 @@ Trong đồ án này, nhóm lựa chọn kiến trúc lặp tuần tự chế đ
 
 \subsection{Thiết kế đường dữ liệu (Datapath)}
 
-Đường dữ liệu của lõi cordic\_baseline (triển khai trong tệp cordic\_baseline.sv, Phụ lục — Listing 7) được tổ chức thành 5 khối chức năng liên tiếp, xử lý trọn vẹn từ góc đầu vào tùy ý trong $[-4, +4)$ rad đến cặp kết quả $(\cos\phi, \sin\phi)$ đã làm tròn:
+Đường dữ liệu của lõi cordic\_baseline (triển khai trong tệp cordic\_sin\_cos.sv, Phụ lục~\ref{app:rtl}) được tổ chức thành 5 khối chức năng liên tiếp, xử lý trọn vẹn từ góc đầu vào tùy ý trong $[-4, +4)$ rad đến cặp kết quả $(\cos\phi, \sin\phi)$ đã làm tròn:
 
 \begin{enumerate}
     \item \textbf{Khối căn chỉnh định dạng ngõ vào (phi\_s):}
@@ -134,7 +134,7 @@ Trong đồ án này, nhóm lựa chọn kiến trúc lặp tuần tự chế đ
     Sau khi hoàn tất vòng lặp cuối cùng (i == LAST\_L), cặp kết quả nội bộ $(x_{14}, y_{14})$ ở định dạng Q2.16 được chuyển về Q2.14 bằng phép làm tròn cộng nửa đơn vị nhỏ nhất (round-to-nearest): cộng hằng số RND (bằng $2^{\text{GUARD}-1} = 2$) rồi thực hiện dịch phải số học 2 bit (+ RND >>> 2). Kết quả cuối cùng được chốt vào thanh ghi ngõ ra cos\_out[15:0] và sin\_out[15:0].
 \end{enumerate}
 
-Sơ đồ khối chi tiết của đường dữ liệu 5 tầng kèm phân bổ tài nguyên tổng hợp theo từng phân hệ của cordic\_baseline được minh họa cụ thể trên Hình 6.??? (Mục 6.2).
+Sơ đồ khối chi tiết của đường dữ liệu 5 tầng kèm phân bổ tài nguyên tổng hợp theo từng phân hệ của cordic\_baseline được minh họa cụ thể trên Hình~\ref{fig:sec6-base-datapath} (Mục~\ref{subsec:sec6-baseline}).
 
 \subsection{Thiết kế khối điều khiển và máy trạng thái hữu hạn (FSM)}
 
@@ -183,7 +183,7 @@ Luồng xử lý tuần tự trong cordic\_baseline được điều phối bở
     $$\text{CPR} = 19 + 1 = 20\text{ chu kỳ/mẫu}$$
 \end{itemize}
 
-Sơ đồ chuyển trạng thái đầy đủ cùng các tín hiệu điều khiển của máy trạng thái 7 trạng thái được trình bày trên Hình 6.??? (Mục 6.2).
+Sơ đồ chuyển trạng thái đầy đủ cùng các tín hiệu điều khiển của máy trạng thái 7 trạng thái được trình bày trên Hình~\ref{fig:sec6-base-fsm} (Mục~\ref{subsec:sec6-baseline}).
 
 \subsection{Giao diện phần cứng và đánh giá sơ bộ PPA}
 
@@ -206,7 +206,7 @@ Kết quả tổng hợp Out-of-Context (OOC) đối với kiến trúc cơ sở
 \begin{itemize}
     \item \textbf{Diện tích logic (Area):} Toàn bộ lõi cordic\_baseline chỉ tiêu thụ 257 LUT, trong đó riêng tầng tổ hợp lặp u\_stage chiếm 208/257 LUT (tương đương $80,9\%$ tổng tài nguyên LUT của lõi). Tỉ trọng lớn của u\_stage bắt nguồn trực tiếp từ hai bộ Barrel Shifter 18-bit có hệ số dịch thay đổi từ 0 đến 13 bit.
 
-    \item \textbf{Đường găng (Critical Path) và Tần số cực đại ($F_{\max}$):} Đường trễ giới hạn xung nhịp nằm hoàn toàn trong vòng hồi tiếp của trạng thái ST\_RUN: bắt đầu từ thanh ghi dữ liệu $(x, y)$ và bộ đếm iter, đi qua mạng ghép kênh đa tầng của Barrel Shifter, nối tiếp qua bộ cộng/trừ 18-bit điều khiển bởi bit dấu $z_i$, và kết thúc tại ngõ vào D của thanh ghi trạng thái cho chu kỳ kế tiếp. Độ sâu logic lớn này giới hạn tần số hoạt động cực đại sau tổng hợp OOC ở mức $F_{\max} = 125,63\text{ MHz}$ (khớp với số liệu tổng hợp tại Bảng ??? - chương 8 - mục 8.1).
+    \item \textbf{Đường găng (Critical Path) và Tần số cực đại ($F_{\max}$):} Đường trễ giới hạn xung nhịp nằm hoàn toàn trong vòng hồi tiếp của trạng thái ST\_RUN: bắt đầu từ thanh ghi dữ liệu $(x, y)$ và bộ đếm \texttt{l\_cnt}, đi qua mạng ghép kênh đa tầng của Barrel Shifter, nối tiếp qua bộ cộng/trừ 18-bit điều khiển bởi bit dấu $z_i$, và kết thúc tại ngõ vào D của thanh ghi trạng thái cho chu kỳ kế tiếp. Độ sâu logic lớn này giới hạn tần số hoạt động cực đại sau tổng hợp OOC ở mức $F_{\max} = 125,63\text{ MHz}$ (khớp với số liệu tổng hợp tại Bảng~\ref{tab:sec9-fsm-vs-pipe} ở Mục~\ref{sec:sec9-ppa-summary}).
 
     \item \textbf{Thông lượng hiệu dụng (Throughput):} Kết hợp giữa tần số hoạt động $F_{\max} = 125,63\text{ MHz}$ và thông lượng chu kỳ $\text{CPR} = 20\text{ chu kỳ/mẫu}$, tốc độ xử lý cực đại của kiến trúc Baseline chỉ đạt: $$\text{Throughput}\_{\text{baseline}} = \frac{125,63\text{ MHz}}{20\text{ chu kỳ/mẫu}} \approx 6,28\text{ MSPS}$$
 \end{itemize}

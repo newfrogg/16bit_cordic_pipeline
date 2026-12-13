@@ -9,7 +9,7 @@ Về mặt tính toán, lõi phần cứng hoạt động ở Chế độ xoay (
     Đưa góc đầu vào $\theta$ về nửa khoảng $[-\pi, +\pi)$. Với giới hạn dải biểu diễn của chuẩn 16-bit Q3.13, góc nhập chỉ có thể vượt khỏi biên $\pm\pi$ một khoảng hữu hạn ở hai đầu, nên bước này chỉ cần cộng hoặc trừ $2\pi$ tối đa một lần ($k \in \{-1, 0, 1\}$)
 
     \item \textbf{Xoay trước góc phần tư và bù biên độ (\textit{Quadrant Pre-rotation \& Gain Pre-scaling}):} 
-    Ánh xạ góc đã chuẩn hóa về miền hội tụ an toàn $[-\pi/2, +\pi/2]$ bằng cách hoán đổi và đảo dấu trục tọa độ khởi tạo $(X_0, Y_0)$. Đồng thời, hệ số bù biên độ $K_N = 1/A_N$ (tiệm cận $\approx 0.60725$ khi số vòng lặp $N$ đủ lớn) được nạp sẵn ngay từ đầu để triệt tiêu độ giãn vectơ tích lũy sau các bước xoay.
+    Ánh xạ góc đã chuẩn hóa về miền hội tụ an toàn $[-\pi/2, +\pi/2]$ bằng cách hoán đổi và đảo dấu trục tọa độ khởi tạo $(X_0, Y_0)$. Đồng thời, hệ số bù biên độ $K_N = 1/A_N$ (tiệm cận $\approx 0{,}60725$ khi số vòng lặp $N$ đủ lớn) được nạp sẵn ngay từ đầu để triệt tiêu độ giãn vectơ tích lũy sau các bước xoay.
 
     \item \textbf{Lặp vi xoay hội tụ (\textit{Iterative Micro-Rotations}):} 
     Thực hiện $N$ bước vi xoay bằng các phép dịch phải số học và cộng/trừ tùy theo bit dấu của góc dư $Z_i$ để đưa $Z_N \to 0$, thu trực tiếp cặp giá trị $(\cos\theta, \sin\theta)$ ở đầu ra (các phương trình chi tiết được trình bày tại Chương 3).
@@ -22,9 +22,9 @@ Về mặt tính toán, lõi phần cứng hoạt động ở Chế độ xoay (
 Để đảm bảo độ chính xác cho các phép tính lặp dịch bit trên phần cứng, toàn bộ hệ thống sử dụng chuẩn biểu diễn số dấu chấm tĩnh có dấu với các quy cách dữ liệu như sau: \par
 
 \begin{itemize}
-    \item \textbf{Ngõ vào góc (phi\_in):} Sử dụng định dạng 16-bit có dấu bù 2 theo chuẩn Q3.13 (1 bit dấu, 2 bit phần nguyên, 13 bit phần lẻ). Dải biểu diễn đạt $[-4.0, +3.99988)$ rad, phủ trọn toàn bộ vòng tròn lượng giác $[-\pi, +\pi)$ với độ phân giải lượng tử $2^{-13} \approx 1.22 \times 10^{-4}$ rad.
+    \item \textbf{Ngõ vào góc (phi\_in):} Sử dụng định dạng 16-bit có dấu bù 2 theo chuẩn Q3.13 (1 bit dấu, 2 bit phần nguyên, 13 bit phần lẻ). Dải biểu diễn đạt $[-4{,}0, +3{,}99988)$ rad, phủ trọn toàn bộ vòng tròn lượng giác $[-\pi, +\pi)$ với độ phân giải lượng tử $2^{-13} \approx 1{,}22 \times 10^{-4}$ rad.
 
-    \item \textbf{Ngõ ra lượng giác (cos\_out, sin\_out):} Sử dụng định dạng 16-bit có dấu chuẩn Q2.14 (1 bit dấu, 1 bit phần nguyên, 14 bit phần lẻ). Dải biểu diễn đạt $[-2.0, +1.99994)$ với độ phân giải $1\text{ LSB} = 2^{-14} \approx 6.104 \times 10^{-5}$, vừa đủ biên độ cho đoạn $[-1, +1]$ vừa tránh tràn số ở các giá trị biên $\pm 1$.
+    \item \textbf{Ngõ ra lượng giác (cos\_out, sin\_out):} Sử dụng định dạng 16-bit có dấu chuẩn Q2.14 (1 bit dấu, 1 bit phần nguyên, 14 bit phần lẻ). Dải biểu diễn đạt $[-2{,}0, +1{,}99994)$ với độ phân giải $1\text{ LSB} = 2^{-14} \approx 6{,}104 \times 10^{-5}$, vừa đủ biên độ cho đoạn $[-1, +1]$ vừa tránh tràn số ở các giá trị biên $\pm 1$.
 
     \item \textbf{Mở rộng độ rộng đường dữ liệu nội bộ:} Nhằm hạn chế sai số cắt cụt tích lũy qua $N$ bước dịch bit liên tiếp, đường dữ liệu bên trong lõi được thiết kế tham số hóa với GUARD bit lẻ bảo vệ mở rộng cho các thanh ghi $X, Y, Z$, kết hợp khâu làm tròn round-half-up trước khi xuất ra chuẩn Q2.14. Giá trị GUARD tối ưu sẽ được xác định qua quá trình khảo sát DSE.
 \end{itemize}

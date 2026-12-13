@@ -9,7 +9,7 @@
     \item Cả 2 lõi đều được cài đặt với cùng bộ tham số $W=16$, $F=14$, $\text{AF}=13$, $\text{PI}=2$, $\text{IT}=14$, $G=2$),
     \item Toàn bộ số liệu được đo dựa trên báo cáo hiện thực \textit{Post-Implementation} trên FPGA Nexys A7 với ràng buộc về tần số clock là  $100\text{ MHz}$.
     \item Số liệu này chỉ bao gồm lõi Cordic thuần (không tính lượng PPA overhead của Top FPGA Wrapper)
-    \item Kết quả triển khai đầy đủ hệ thống \texttt{Top FPGA Wrapper} được trình bày riêng ở Mục~\ref{sec:top-impl}.
+    \item Kết quả đo trên bo mạch khi tích hợp lõi với UART được trình bày ở Chương~\ref{sec:fpga-exp}.
 \end{itemize}
 
 % ------------------------------------------------------------------------------
@@ -156,3 +156,36 @@ Bảng~\ref{tab:sec9-dse-iter} tổng hợp không gian đánh đổi theo số 
     \item \textbf{Thông lượng -- Độ trễ:} Cùng độ trễ $19$ chu kỳ nhưng lõi \texttt{pipeline} đạt thông lượng gấp \textbf{$20{,}0\times$} ở $100\text{ MHz}$ (\textbf{$32{,}3\times$} ở $F_{\max}$) và rút độ trễ thực tại $F_{\max}$ còn $93{,}69\text{ ns}$ ($-38{,}05\%$).
     \item \textbf{Công suất -- Năng lượng trên mỗi mẫu:} Dù công suất động cao hơn ($37\text{ mW}$ vs. $3\text{ mW}$), tốc độ xuất mẫu nhanh gấp $20\times$ giúp năng lượng động trên mỗi phép tính giảm từ $600{,}0\text{ pJ}$ xuống \textbf{370,0 pJ/mẫu} (\textbf{$-38{,}33\%$}).
 \end{itemize}
+
+\newpage
+\subsection{Đường dữ liệu và bộ điều khiển của FPGA Top Wrapper}
+\label{sec:top-impl}
+\label{subsec:sec8-datapath}
+
+Hình~\ref{fig:sec8-datapath} mô tả cách mô-đun \texttt{cordic\_top\_nexys7} nối lõi đường ống với IP AXI UART Lite. Bộ điều khiển AXI4-Lite đọc lệnh và gửi kết quả bằng phần cứng. Sau định tuyến, toàn hệ thống dùng 995 LUT và 1.074 FF. Ở $100$ MHz, Vivado báo dư $5{,}215$ ns cho kiểm tra setup và ước tính tổng công suất trên chip là $126$ mW.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig8_wrapper_datapath_new.png}
+\caption{Datapath của FPGA Top Wrapper: thu khung 3 byte, tính CORDIC và phát kết quả 4 byte.}
+\label{fig:sec8-datapath}
+\end{figure}
+
+Bộ điều khiển đọc từng byte từ FIFO thu tại địa chỉ \texttt{0x0}, ghép vào \texttt{rx\_frame\_q} và đếm bằng \texttt{rx\_byte\_cnt\_q}. Khi nhận đủ ba byte, lệnh \texttt{0x01} chốt góc có dấu vào \texttt{uart\_phi\_q} và phát xung \texttt{uart\_start\_q} dài một chu kỳ. Lõi trả \texttt{cordic\_valid\_out} sau 19 chu kỳ; wrapper chốt \texttt{\{cos,sin\}} vào thanh ghi dịch 32 bit nếu \texttt{tx\_req\_q=0}, rồi gửi byte cao trước qua FIFO phát tại \texttt{0x4}. Vì chỉ có một thanh ghi giữ kết quả chờ phát, chương trình PC gửi từng yêu cầu và chờ đủ phản hồi trước yêu cầu kế tiếp.
+
+Reset ngoài được đồng bộ bằng hai thanh ghi, xác lập bất đồng bộ và nhả đồng bộ. Ba LED lần lượt nối với \texttt{tx\_req\_q}, \texttt{done\_flag\_q} và \texttt{uart\_irq}. Lệnh \texttt{0x00} xóa cờ Done mà không yêu cầu phép tính hoặc gói trả về; mã lệnh khác bị bỏ qua.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\textwidth]{fig8_wrapper_fsm_new.png}
+\caption{FSM AXI4-Lite Master gồm sáu trạng thái, ưu tiên nhận byte trước khi phát byte.}
+\label{fig:sec8-fsm}
+\end{figure}
+
+Hình~\ref{fig:sec8-fsm} cho thấy cách bộ điều khiển chọn thao tác tiếp theo. Ở \texttt{StIdle}, bộ điều khiển yêu cầu đọc thanh ghi trạng thái tại \texttt{0x8}. Ở \texttt{StWaitStat}, khi cả \texttt{RVALID} và \texttt{RREADY} cùng bằng 1, bộ điều khiển xét hai trường hợp theo thứ tự ưu tiên.
+\begin{enumerate}[leftmargin=*]
+\item Nếu bit 0 bằng 1, FIFO thu có dữ liệu. Bộ điều khiển yêu cầu đọc một byte ở \texttt{StReadRx} rồi chờ nhận byte đó ở \texttt{StWaitRx}.
+\item Nếu FIFO thu rỗng, có kết quả chờ phát và bit 3 bằng 0, FIFO phát còn chỗ. Bộ điều khiển ghi một byte ở \texttt{StWriteTx} rồi chờ xác nhận ở \texttt{StWaitTx}.
+\end{enumerate}
+Sau mỗi byte hoặc khi chưa cần đọc hay ghi, bộ điều khiển trở về \texttt{StIdle}. Các vòng tự lặp trên hình biểu diễn thời gian chờ phản hồi của giao tiếp AXI4-Lite.
+
