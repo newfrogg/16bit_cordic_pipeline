@@ -25,7 +25,7 @@ Lõi cordic\_sin\_cos\_pipelined được thiết kế tham số hóa toàn di�
     \hline
     WIDTH & 16 bit & Độ rộng dữ liệu ngõ ra cos\_out, sin\_out ở định dạng có dấu Q2.14. \\
     \hline
-    FRAC & 14 bit & Số bit phần thập phân của ngõ ra ($1\text{ LSB} = 2^{-14} \approx 6,104 \times 10^{-5}$). \\
+    FRAC & 14 bit & Số bit phần thập phân của ngõ ra ($1\text{ LSB} = 2^{-14} \approx 6{,}104 \times 10^{-5}$). \\
     \hline
     IN\_W & 16 bit & Độ rộng dữ liệu góc đầu vào phi\_in ở định dạng có dấu Q3.13. \\
     \hline
@@ -97,11 +97,11 @@ $$L_{\text{pipe}} = \text{STAGES} + 5 \quad (\text{chu kỳ})$$
 Tại cấu hình triển khai chuẩn (ITERATIONS = 14, PIPE\_STEP = 1), các chỉ tiêu hiệu năng lý thuyết và thực đo sau triển khai Out-of-Context (OOC) trên chip Artix-7 XC7A100T đạt được như sau:
 
 \begin{itemize}
-    \item \textbf{Độ trễ đường ống (Latency):} Mẫu đầu tiên được chốt vào tầng ngõ vào và xuất kết quả hợp lệ tại tầng cuối cùng sau đúng $L_{\text{pipe}} = 14 + 5 = 19\text{ chu kỳ}$. Ở xung nhịp chuẩn $100\text{ MHz}$, độ trễ thời gian thực là $190\text{ ns}$; khi vận hành ở tần số cực đại $F_{\max} = 202,80\text{ MHz}$, độ trễ thực rút ngắn còn $93,69\text{ ns}$ (giảm $38,05\%$ so với $151,24\text{ ns}$ của cordic\_baseline).
+    \item \textbf{Độ trễ đường ống (Latency):} Mẫu đầu tiên được chốt vào tầng ngõ vào và xuất kết quả hợp lệ tại tầng cuối cùng sau đúng $L_{\text{pipe}} = 14 + 5 = 19\text{ chu kỳ}$. Ở xung nhịp chuẩn $100\text{ MHz}$, độ trễ thời gian thực là $190\text{ ns}$; khi vận hành ở tần số cực đại $F_{\max} = 202{,}80\text{ MHz}$, độ trễ thực rút ngắn còn $93{,}69\text{ ns}$ (giảm $38{,}05\%$ so với $151{,}24\text{ ns}$ của cordic\_baseline).
 
     \item \textbf{Chu kỳ trên mỗi mẫu (CPR):} Sau giai đoạn nạp đầy 19 tầng ống dẫn ban đầu, lõi xuất đều đặn một cặp kết quả mới ở mỗi cạnh lên xung nhịp, đạt $\text{CPR} = 1\text{ chu kỳ/mẫu}$ (giảm $95\%$ so với $\text{CPR} = 20$ của kiến trúc tuần tự).
 
-    \item \textbf{Thông lượng (Throughput):} Đạt $100,00\text{ MSPS}$ tại $100\text{ MHz}$ và lên tới $202,80\text{ MSPS}$ tại $F_{\max}$, nhanh gấp $20,0\times$ (ở $100\text{ MHz}$) và $32,3\times$ (ở $F_{\max}$) so với cordic\_baseline.
+    \item \textbf{Thông lượng (Throughput):} Đạt $100{,}00\text{ MSPS}$ tại $100\text{ MHz}$ và lên tới $202{,}80\text{ MSPS}$ tại $F_{\max}$, nhanh gấp $20{,}0\times$ (ở $100\text{ MHz}$) và $32{,}3\times$ (ở $F_{\max}$) so với cordic\_baseline.
 \end{itemize}
 
 \newpage
@@ -133,7 +133,7 @@ Tại cấu hình triển khai chuẩn (ITERATIONS = 14, PIPE\_STEP = 1), các c
     \hline
     Tầng 4–17: Chuỗi vi xoay CORDIC (cordic\_core\_pipe / cordic\_rot\_stage) & 14 (STAGES) & Thực hiện 14 bước vi xoay liên tiếp ($i = 0 \dots 13$) với dây dịch cố định và bảng hằng số góc từ cordic\_pkg. & $X_{i+1}, Y_{i+1}$ (Q2.16), $Z_{i+1}$ (Q4.16) \\
     \hline
-    Tầng 18: Làm tròn \& xuất ngõ ra (Output Rounding Stage) & 1 & Cộng hằng số làm tròn RND ($2^{\text{GUARD}-1} = 2$) và dịch phải số học GUARD = 2 bit (+ RND >>> 2). & cos\_out[15:0], sin\_out[15:0] (Q2.14) \\
+    Tầng 18: Làm tròn \& xuất ngõ ra (Output Rounding Stage) & 1 & Cộng hằng số làm tròn RND ($2^{\text{GUARD}-1} = 2$) và dịch phải số học GUARD = 2 bit ($v \in \{x,y\}$, $(v+\mathrm{RND}) \mathbin{\texttt{>{}>{}>}} 2$). & cos\_out[15:0], sin\_out[15:0] (Q2.14) \\
     \hline
     \end{tabularx}
 \end{table}
@@ -141,18 +141,18 @@ Tại cấu hình triển khai chuẩn (ITERATIONS = 14, PIPE\_STEP = 1), các c
 \subsubsection{Nguyên lý phép xoay và tối ưu hóa nối dây cứng}
 
 Mỗi phần tử vi xoay cơ sở cordic\_rot\_stage thực thi một bước cập nhật tọa độ và góc dư theo hệ phương trình chuẩn của CORDIC Rotation Mode:
-$$X_{i+1} = X_i - d_i \cdot (Y_i \gg i)$$
-$$Y_{i+1} = Y_i + d_i \cdot (X_i \gg i)$$
+$$X_{i+1} = X_i - d_i \cdot (Y_i \mathbin{\texttt{>{}>{}>}} i)$$
+$$Y_{i+1} = Y_i + d_i \cdot (X_i \mathbin{\texttt{>{}>{}>}} i)$$
 $$Z_{i+1} = Z_i - d_i \cdot \arctan(2^{-i})$$
 
-với hướng xoay $d_i = +1$ khi $Z_i \ge 0$ và $d_i = -1$ khi $Z_i < 0$, đồng thời hệ số bù biên độ $K_{14} \approx 0,607253$ được nạp sẵn ngay tại Tầng 3 để loại bỏ bộ nhân ngõ ra.
+với hướng xoay $d_i = +1$ khi $Z_i \ge 0$ và $d_i = -1$ khi $Z_i < 0$, đồng thời hệ số bù biên độ $K_{14} \approx 0{,}607253$ được nạp sẵn ngay tại Tầng 3 để loại bỏ bộ nhân ngõ ra.
 
 Điểm tối ưu hóa then chốt của kiến trúc đường ống nằm ở cách ánh xạ chỉ số bước lặp $i$:
 
 \begin{itemize}
     \item Trong cordic\_baseline, chỉ số dịch thay đổi động theo bộ đếm l\_cnt, buộc công cụ tổng hợp phải tạo ra hai bộ Barrel Shifter 18-bit nhiều tầng ghép kênh (tiêu tốn riêng $208\text{ LUT}$) và một bộ chọn hằng số góc động.
 
-    \item Trong cordic\_core\_pipe, chỉ số $i$ của mỗi thực thể cordic\_rot\_stage là hằng số xác định tại thời điểm biên dịch/tổng hợp (elaboration). Nhờ đó, phép dịch $X_i \gg i$ và $Y_i \gg i$ được tổng hợp thành nối dây dịch bit cứng (hardwired bit-slicing \& sign-extension) có chi phí logic bằng không, còn hằng số $\arctan(2^{-i})$ từ cordic\_pkg được nối trực tiếp vào đầu vào bộ cộng/trừ. Mỗi tầng xoay chuẩn chỉ tiêu tốn 49 LUT và rút ngắn đường tới hạn xuống còn một cấp cộng/trừ duy nhất, nâng $F_{\max}$ lên $202,80\text{ MHz}$.
+    \item Trong cordic\_core\_pipe, chỉ số $i$ của mỗi thực thể cordic\_rot\_stage là hằng số xác định tại thời điểm biên dịch/tổng hợp (elaboration). Nhờ đó, phép dịch $X_i \mathbin{\texttt{>{}>{}>}} i$ và $Y_i \mathbin{\texttt{>{}>{}>}} i$ được tổng hợp thành nối dây dịch bit cứng (hardwired bit-slicing \& sign-extension) có chi phí logic bằng không, còn hằng số $\arctan(2^{-i})$ từ cordic\_pkg được nối trực tiếp vào đầu vào bộ cộng/trừ. Mỗi tầng xoay chuẩn chỉ tiêu tốn 49 LUT và rút ngắn đường tới hạn xuống còn một cấp cộng/trừ duy nhất, nâng $F_{\max}$ lên $202{,}80\text{ MHz}$.
 \end{itemize}
 
 \subsubsection{Cơ chế xử lý song song theo không gian}
@@ -164,11 +164,11 @@ Khi đường ống đạt trạng thái ổn định, 19 tầng thanh ghi đồ
 Việc nhân bản phần cứng theo không gian làm tăng số lượng phần tử logic từ $257\text{ LUT} / 152\text{ FF}$ (cordic\_baseline) lên $855\text{ LUT} / 875\text{ FF}$ (cordic\_pipeline, gồm $36\text{ LUT}$ ở u\_norm và $818\text{ LUT}$ ở u\_core), kèm theo tải cây xung nhịp (clock tree) và công suất động tức thời cao hơn ($37\text{ mW}$ so với $3\text{ mW}$). Tuy nhiên:
 
 \begin{itemize}
-    \item Tổng tài nguyên vẫn chỉ chiếm $1,35\%$ LUT của chip XC7A100T ($0\text{ DSP}$, $0\text{ BRAM}$).
+    \item Tổng tài nguyên vẫn chỉ chiếm $1{,}35\%$ LUT của chip XC7A100T ($0\text{ DSP}$, $0\text{ BRAM}$).
 
     \item Tham số PIPE\_STEP cho phép điều chỉnh linh hoạt mức độ đánh đổi: tăng PIPE\_STEP từ $1 \to 14$ giúp giảm số tầng thanh ghi (rút ngắn độ trễ từ $19 \to 6\text{ chu kỳ}$) nhưng làm tăng số bộ cộng nối tiếp trên mỗi chu kỳ và giảm $F_{\max}$; do đó PIPE\_STEP = 1 là cấu hình tối ưu cho thông lượng và tần số hoạt động.
 
-    \item Nhờ tốc độ xuất mẫu nhanh gấp $20\times$, năng lượng động tiêu thụ trên mỗi kết quả tính toán thực tế giảm từ $600,00\text{ pJ/mẫu}$ xuống còn $370,00\text{ pJ/mẫu}$ (tiết kiệm $38,33\%$).
+    \item Nhờ tốc độ xuất mẫu nhanh gấp $20\times$, năng lượng động tiêu thụ trên mỗi kết quả tính toán thực tế giảm từ $600{,}00\text{ pJ/mẫu}$ xuống còn $370{,}00\text{ pJ/mẫu}$ (tiết kiệm $38{,}33\%$).
 \end{itemize}
 
 \subsection{Thiết kế đường điều khiển và cơ chế điều phối pipeline}
@@ -184,7 +184,7 @@ Việc nhân bản phần cứng theo không gian làm tăng số lượng phầ
  Cơ chế theo dõi tính hợp lệ của dữ liệu được triển khai bằng một thanh ghi dịch có độ dài bằng đúng độ trễ của đường dữ liệu (LATENCY = STAGES + 5 = 19 bit khi ITERATIONS = 14, PIPE\_STEP = 1):
 
  \begin{itemize}
-     \item Lan truyền theo nhịp xung nhịp: Tại mỗi cạnh lên của clk, tín hiệu valid\_in được nạp vào bit đầu tiên (valid\_pipe[0]), đồng thời toàn bộ các bit hiện có dịch tiến thêm một vị trí (valid\_pipe[k] <= valid\_pipe[k-1]). Bit cuối cùng (valid\_pipe[18]) được nối trực tiếp ra cổng valid\_out, bảo đảm cờ báo hợp lệ luôn đồng pha tuyệt đối với cặp dữ liệu cos\_out, sin\_out vừa hoàn tất tầng làm tròn thứ 19.
+     \item Lan truyền theo nhịp xung nhịp: Tại mỗi cạnh lên của clk, tín hiệu valid\_in được nạp vào bit đầu tiên (valid\_pipe[0]), đồng thời toàn bộ các bit hiện có dịch tiến thêm một vị trí (valid\_pipe[k] \texttt{<=} valid\_pipe[k-1]). Bit cuối cùng (valid\_pipe[18]) được nối trực tiếp ra cổng valid\_out, bảo đảm cờ báo hợp lệ luôn đồng pha tuyệt đối với cặp dữ liệu cos\_out, sin\_out vừa hoàn tất tầng làm tròn thứ 19.
 
      \item Chiến lược Reset tối ưu: Tín hiệu rst\_n chỉ tác động đồng bộ lên chuỗi thanh ghi dịch valid\_pipe (xóa toàn bộ về 0 khi rst\_n = 0, vô hiệu hóa ngay lập tức mọi giao dịch đang trôi trên ống dẫn) mà không nối vào các thanh ghi dữ liệu $X, Y, Z$. Cách thiết kế này giúp giảm đáng kể tải quạt ra (fanout) của mạng Reset và hạn chế tắc nghẽn định tuyến trên FPGA; đổi lại, các khối sử dụng lõi phải tuân thủ quy tắc chỉ lấy mẫu cos\_out, sin\_out tại các chu kỳ có valid\_out = 1. (Ngoài ra, vì các thanh ghi đường dữ liệu vẫn chốt tín hiệu ngay cả khi valid\_in = 0, việc bổ sung kỹ thuật cổng hóa xung nhịp clock gating hoặc clock enable theo bit valid có thể được xem xét ở các phiên bản tối ưu công suất sâu hơn.)
  \end{itemize}

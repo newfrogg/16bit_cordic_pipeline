@@ -173,7 +173,7 @@ Trong thiết kế phần cứng, các hằng số góc $\alpha_i$ được tín
     \hline
      1 & $2^{-1}$ & $0{,}463648$ & $26{,}5651^\circ$ & $3{.}798$ & 0x0ED6 \\
     \hline
-     2 & $2^{-2}$ & $0{,}244979$ & $14{,}0362^\circ$ & $2007$ & 0x07D7 \\
+     2 & $2^{-2}$ & $0{,}244979$ & $14{,}0362^\circ$ & $2{.}007$ & 0x07D7 \\
     \hline
      3 & $2^{-3}$ & $0{,}124355$ & $7{,}1250^\circ$ & $1{.}019$ & 0x03FB \\
     \hline
@@ -200,7 +200,7 @@ Trong thiết kế phần cứng, các hằng số góc $\alpha_i$ được tín
     \end{tabularx}
 \end{table}
 
-Lưu ý kỹ thuật: Ở định dạng Q3.13, góc $\alpha_{13} \approx 2^{-13}\text{ rad}$ trùng đúng với $1\text{ LSB}$ của ngõ vào góc. Trong lõi tính toán thực tế khi mở rộng thêm $G$ bit bảo vệ (GUARD), các hằng số $\alpha_i$ trong bảng tra nội bộ được lượng tử hóa với độ phân giải cao hơn ($2^{13+G}$) nhằm duy trì độ chính xác khi khảo sát các cấu hình có số vòng lặp lớn hơn (như $N = 16$).
+Lưu ý kỹ thuật: Ở định dạng Q3.13, góc $\alpha_{13} \approx 2^{-13}\text{ rad}$ trùng đúng với $1\text{ LSB}$ của ngõ vào góc. Trong lõi tính toán thực tế khi mở rộng thêm $G$ bit bảo vệ (GUARD), các hằng số $\alpha_i$ trong bảng tra nội bộ được lượng tử hóa với độ phân giải cao hơn ($2^{-(14+G)}\,\mathrm{rad}$, tức $2^{-16}\,\mathrm{rad}$ khi $G=2$) nhằm duy trì độ chính xác khi khảo sát các cấu hình có số vòng lặp lớn hơn (như $N = 16$).
 
 \subsection{Phân tích nguồn sai số trên miền số chấm tĩnh (Fixed-Point)}
 
@@ -208,7 +208,7 @@ Khi triển khai thuật toán CORDIC trên phần cứng số với biểu di�
 
 \subsubsection{Sai số xấp xỉ góc dư (Approximation Error)}
 
-Do số vòng lặp $N$ là hữu hạn, sau bước lặp thứ $N-1$, góc dư $Z_N$ không triệt tiêu hoàn toàn về $0$ mà bị chặn bởi góc vi xoay nhỏ nhất:$$|Z_N| \le \alpha_{N-1} = \arctan\!\left(2^{-(N-1)}\right) \approx 2^{-(N-1)}$$
+Trong mô hình số thực, sau $N$ bước vi xoay, góc dư $Z_N$ thỏa mãn$$|Z_N| \le \alpha_{N-1} = \arctan\!\left(2^{-(N-1)}\right) \approx 2^{-(N-1)}$$
 
 Khai triển Taylor bậc nhất quanh góc thực $\theta$ với sai số góc $\Delta\theta = Z_N$ cho thấy sai số góc dư truyền sang ngõ ra lượng giác thỏa mãn:
 
@@ -241,7 +241,7 @@ Ngay cả khi $N$ đủ lớn để sai số xấp xỉ trở nên không đáng
     \item Làm tròn round-half-up ở tầng xuất dữ liệu: Khi thu hẹp kết quả từ độ rộng nội bộ có GUARD bit về định dạng ngõ ra Q2.14, thay vì cắt bỏ trực tiếp $G$ bit thấp (gây sai số tối đa $1\text{ LSB}$ và tạo độ lệch âm có hệ thống — DC bias), mạch thực hiện cộng thêm $2^{G-1}$ trước khi dịch phải $G$ bit. Kỹ thuật làm tròn này giảm sai số lượng tử hóa ngõ ra xuống tối đa $0{,}5\text{ LSB}$ và loại bỏ sai lệch trung bình.
 \end{itemize}
 
-Trong thực tế thiết kế (Chương 10), cấu hình \(G = 2\) được lựa chọn như điểm cân bằng tối ưu: tuy sai số cực đại \(\text{WCE}\) đạt \(3,55\text{ LSB}\), nhưng sai số trung bình toàn miền đã giảm xuống dưới ngưỡng yêu cầu (\(\text{MED} = 0,795\text{ LSB} < 1\text{ LSB}\)) mà không làm tăng thêm độ rộng bộ cộng.
+Trong thực tế thiết kế (Chương 10), cấu hình \(G = 2\) được lựa chọn như điểm cân bằng tối ưu: tuy sai số cực đại \(\text{WCE}\) đạt \(3{,}55\text{ LSB}\), nhưng sai số trung bình toàn miền đã giảm xuống dưới ngưỡng yêu cầu (\(\text{MED} = 0{,}795\text{ LSB} < 1\text{ LSB}\)) mà không làm tăng thêm độ rộng bộ cộng.
 
 \subsection{Ứng dụng tính toán lượng giác và tạo sóng số}
 

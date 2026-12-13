@@ -72,15 +72,15 @@ Trong đồ án này, nhóm lựa chọn kiến trúc lặp tuần tự chế đ
      \hline
      GUARD & 2 bit & Số bit bảo vệ mở rộng về phía LSB trong quá trình lặp nhằm giảm sai số cắt cụt tích lũy. \\
      \hline
-     Ngõ vào phi\_in[15:0] & Q3.13 (có dấu) & 1 bit dấu, 2 bit nguyên, 13 bit thập phân; dải biểu diễn $[-4, +4)$ rad, độ phân giải $2^{-13} \approx 1,22 \times 10^{-4}\text{ rad}$. \\
+     Ngõ vào phi\_in[15:0] & Q3.13 (có dấu) & 1 bit dấu, 2 bit nguyên, 13 bit thập phân; dải biểu diễn $[-4, +4)$ rad, độ phân giải $2^{-13} \approx 1{,}22 \times 10^{-4}\text{ rad}$. \\
      \hline
-     Ngõ ra sin\_out, cos\_out & Q2.14 (có dấu) & 1 bit dấu, 1 bit nguyên, 14 bit thập phân; dải biểu diễn $[-2, +2)$, chứa trọn $[-1, +1]$ với độ phân giải $2^{-14} \approx 6,10 \times 10^{-5}$. \\
+     Ngõ ra sin\_out, cos\_out & Q2.14 (có dấu) & 1 bit dấu, 1 bit nguyên, 14 bit thập phân; dải biểu diễn $[-2, +2)$, chứa trọn $[-1, +1]$ với độ phân giải $2^{-14} \approx 6{,}10 \times 10^{-5}$. \\
      \hline
      Độ rộng nội bộ XW & 18 bit (Q2.16) & Độ rộng thanh ghi tọa độ $x, y$ nội bộ (WIDTH + GUARD), tránh tràn và giữ chính xác khi dịch phải. \\
      \hline
      Độ rộng nội bộ ZW & 20 bit (Q4.16) & Độ rộng thanh ghi góc $z$ nội bộ, đủ dải động để thực hiện chuẩn hóa modulo $2\pi$ và tiền xoay $\pm\pi/2$. \\
      \hline
-     Hệ số bù độ lợi GAIN & $K_{14} \approx 0,607253$ & Hằng số hiệu chỉnh độ lợi tích lũy $K_{14} = \prod_{i=0}^{13} \frac{1}{\sqrt{1 + 2^{-2i}}}$, mã hóa theo định dạng Q2.16. \\
+     Hệ số bù độ lợi GAIN & $K_{14} \approx 0{,}607253$ & Hằng số hiệu chỉnh độ lợi tích lũy $K_{14} = \prod_{i=0}^{13} \frac{1}{\sqrt{1 + 2^{-2i}}}$, mã hóa theo định dạng Q2.16. \\
      \hline   
     \end{tabularx}
 \end{table}
@@ -100,9 +100,9 @@ Trong đồ án này, nhóm lựa chọn kiến trúc lặp tuần tự chế đ
     Thuật toán CORDIC cơ bản chỉ hội tụ trong miền $[-\pi/2, +\pi/2]$. Tại trạng thái ST\_N3, hệ thống ánh xạ góc t\_q về miền hội tụ dựa trên ba nhánh so sánh:
 
     \begin{itemize}
-        \item Nếu góc nằm trong góc phần tư II ($\text{t\_q} > +\pi/2$): cập nhật góc thành t\_q - PI02 và tiền xoay vector khởi tạo thêm $+\pi/2$ bằng cách đặt $(x_0, y_0) = (0, +\text{GAIN})$.
+        \item Nếu góc nằm trong góc phần tư II ($\text{t\_q} > +\pi/2$): cập nhật góc thành $\texttt{t\_q} - \pi/2$ và tiền xoay vector khởi tạo thêm $+\pi/2$ bằng cách đặt $(x_0, y_0) = (0, +\text{GAIN})$.
 
-        \item Nếu góc nằm trong góc phần tư III ($\text{t\_q} < -\pi/2$): cập nhật góc thành t\_q + PI02 và tiền xoay vector khởi tạo $-\pi/2$ bằng cách đặt $(x_0, y_0) = (0, -\text{GAIN})$.
+        \item Nếu góc nằm trong góc phần tư III ($\text{t\_q} < -\pi/2$): cập nhật góc thành $\texttt{t\_q} + \pi/2$ và tiền xoay vector khởi tạo $-\pi/2$ bằng cách đặt $(x_0, y_0) = (0, -\text{GAIN})$.
 
         \item Nếu góc đã thuộc miền hội tụ ($-\pi/2 \le \text{t\_q} \le +\pi/2$): giữ nguyên góc t\_q và khởi tạo $(x_0, y_0) = (+\text{GAIN}, 0)$.
     \end{itemize}
@@ -114,8 +114,8 @@ Trong đồ án này, nhóm lựa chọn kiến trúc lặp tuần tự chế đ
 
     \begin{equation}
         \begin{aligned}
-        x_{i+1} = x_i - d_i \cdot (y_i \gg i) \\
-        y_{i+1} = y_i + d_i \cdot (x_i \gg i) \\
+        x_{i+1} = x_i - d_i \cdot (y_i \mathbin{\texttt{>{}>{}>}} i) \\
+        y_{i+1} = y_i + d_i \cdot (x_i \mathbin{\texttt{>{}>{}>}} i) \\
         z_{i+1} = z_i - d_i \cdot \arctan(2^{-i})
         \end{aligned}
     \end{equation}
@@ -131,14 +131,14 @@ Trong đồ án này, nhóm lựa chọn kiến trúc lặp tuần tự chế đ
     Vì chỉ số dịch i thay đổi động theo từng chu kỳ xung nhịp, u\_stage phải triển khai hai bộ dịch số học biến thiên (Barrel Shifter) cho nhánh $x_i, y_i$ cùng một bảng tra hằng số (LUT/ROM) chứa 14 giá trị $\arctan(2^{-i})$ ở định dạng Q4.16.
 
     \item \textbf{Khối làm tròn và cắt bit ngõ ra (ST\_RND):}
-    Sau khi hoàn tất vòng lặp cuối cùng (i == LAST\_L), cặp kết quả nội bộ $(x_{14}, y_{14})$ ở định dạng Q2.16 được chuyển về Q2.14 bằng phép làm tròn cộng nửa đơn vị nhỏ nhất (round-to-nearest): cộng hằng số RND (bằng $2^{\text{GUARD}-1} = 2$) rồi thực hiện dịch phải số học 2 bit (+ RND >>> 2). Kết quả cuối cùng được chốt vào thanh ghi ngõ ra cos\_out[15:0] và sin\_out[15:0].
+    Sau khi hoàn tất vòng lặp cuối cùng (i \texttt{==} LAST\_L), cặp kết quả nội bộ $(x_{14}, y_{14})$ ở định dạng Q2.16 được chuyển về Q2.14 bằng phép làm tròn cộng nửa đơn vị nhỏ nhất (round-to-nearest): cộng hằng số RND (bằng $2^{\text{GUARD}-1} = 2$) rồi thực hiện dịch phải số học 2 bit ($v \in \{x,y\}$, $(v+\mathrm{RND}) \mathbin{\texttt{>{}>{}>}} 2$). Kết quả cuối cùng được chốt vào thanh ghi ngõ ra cos\_out[15:0] và sin\_out[15:0].
 \end{enumerate}
 
 Sơ đồ khối chi tiết của đường dữ liệu 5 tầng kèm phân bổ tài nguyên tổng hợp theo từng phân hệ của cordic\_baseline được minh họa cụ thể trên Hình~\ref{fig:sec6-base-datapath} (Mục~\ref{subsec:sec6-baseline}).
 
 \subsection{Thiết kế khối điều khiển và máy trạng thái hữu hạn (FSM)}
 
-Luồng xử lý tuần tự trong cordic\_baseline được điều phối bởi một máy trạng thái hữu hạn (FSM) gồm 7 trạng thái, giao tiếp với hệ thống bên ngoài theo giao thức bắt tay start / busy / done. Khi nhận xung kích hoạt start hợp lệ ở trạng thái nghỉ, lõi lập tức nâng cờ bận (busy\_q <= 1) để ngăn ghi đè dữ liệu đang tính toán và phát xung done trong đúng 1 chu kỳ xung nhịp khi kết quả sẵn sàng.
+Luồng xử lý tuần tự trong cordic\_baseline được điều phối bởi một máy trạng thái hữu hạn (FSM) gồm 7 trạng thái, giao tiếp với hệ thống bên ngoài theo giao thức bắt tay start / busy / done. Khi nhận xung kích hoạt start hợp lệ ở trạng thái nghỉ, lõi lập tức nâng cờ bận (busy\_q \texttt{<=} 1) để ngăn ghi đè dữ liệu đang tính toán và phát xung done trong đúng 1 chu kỳ xung nhịp khi kết quả sẵn sàng.
 
 % \textbf{Bảng 4.3: Mô tả hoạt động và chuyển trạng thái của FSM 7 trạng thái}
 
@@ -156,19 +156,19 @@ Luồng xử lý tuần tự trong cordic\_baseline được điều phối bở
     \hline
     \textbf{Trạng thái} & \textbf{Số chu kỳ} & \textbf{Tác vụ chính trên Datapath và tín hiệu điều khiển} & \textbf{Trạng thái kế tiếp} \\
     \hline
-    ST\_IDLE & — & Chờ lệnh. Khi start == 1: chốt phi\_in, căn chỉnh phi\_s, đặt busy\_q <= 1, hạ done <= 0. & ST\_N1 (khi start == 1) \\
+    ST\_IDLE & — & Chờ lệnh. Khi start \texttt{==} 1: chốt phi\_in, căn chỉnh phi\_s, đặt busy\_q \texttt{<=} 1, hạ done \texttt{<=} 0. & ST\_N1 (khi start \texttt{==} 1) \\
     \hline
     ST\_N1 & 1 & Chuẩn hóa góc pha thứ nhất qua u\_norm (rút gọn modulo $2\pi$). & ST\_N2 \\
     \hline
     ST\_N2 & 1 & Chuẩn hóa góc pha thứ hai qua u\_norm, hoàn tất đưa t\_q về $[-\pi, +\pi]$. & ST\_N3 \\
     \hline
-    ST\_N3 & 1 & Tiền xoay góc phần tư ($\pm\pi/2$), nạp vector khởi tạo từ GAIN, đặt bộ đếm vòng lặp l\_cnt <= 0. & ST\_RUN \\
+    ST\_N3 & 1 & Tiền xoay góc phần tư ($\pm\pi/2$), nạp vector khởi tạo từ GAIN, đặt bộ đếm vòng lặp l\_cnt \texttt{<=} 0. & ST\_RUN \\
     \hline
-    ST\_RUN & 14 & Thực hiện vi xoay qua u\_stage và tăng l\_cnt mỗi chu kỳ cho đến khi l\_cnt == LAST\_L (13). & ST\_RUN (khi l\_cnt nhỏ hơn 13); ST\_RND (khi l\_cnt == 13) \\
+    ST\_RUN & 14 & Thực hiện vi xoay qua u\_stage và tăng l\_cnt mỗi chu kỳ cho đến khi l\_cnt \texttt{==} LAST\_L (13). & ST\_RUN (khi l\_cnt nhỏ hơn 13); ST\_RND (khi l\_cnt \texttt{==} 13) \\
     \hline
-    ST\_RND & 1 & Thực hiện làm tròn + RND >>> 2 cho cả hai nhánh $x, y$ từ Q2.16 về Q2.14. & ST\_DONE \\
+    ST\_RND & 1 & Thực hiện làm tròn $(v+\mathrm{RND}) \mathbin{\texttt{>{}>{}>}} 2$ cho cả hai nhánh $x, y$ từ Q2.16 về Q2.14. & ST\_DONE \\
     \hline
-    ST\_DONE & 1 & Xuất cos\_out, sin\_out hợp lệ, đặt done <= 1 và giải phóng busy\_q <= 0. & ST\_IDLE \\
+    ST\_DONE & 1 & Xuất cos\_out, sin\_out hợp lệ, đặt done \texttt{<=} 1 và giải phóng busy\_q \texttt{<=} 0. & ST\_IDLE \\
     \hline
     \end{tabularx}
 \end{table}
@@ -204,11 +204,11 @@ Sơ đồ chuyển trạng thái đầy đủ cùng các tín hiệu điều khi
 Kết quả tổng hợp Out-of-Context (OOC) đối với kiến trúc cơ sở cho thấy sự tương phản rõ rệt giữa ưu thế về diện tích và hạn chế về tốc độ/thông lượng:
 
 \begin{itemize}
-    \item \textbf{Diện tích logic (Area):} Toàn bộ lõi cordic\_baseline chỉ tiêu thụ 257 LUT, trong đó riêng tầng tổ hợp lặp u\_stage chiếm 208/257 LUT (tương đương $80,9\%$ tổng tài nguyên LUT của lõi). Tỉ trọng lớn của u\_stage bắt nguồn trực tiếp từ hai bộ Barrel Shifter 18-bit có hệ số dịch thay đổi từ 0 đến 13 bit.
+    \item \textbf{Diện tích logic (Area):} Toàn bộ lõi cordic\_baseline chỉ tiêu thụ 257 LUT, trong đó riêng tầng tổ hợp lặp u\_stage chiếm 208/257 LUT (tương đương $80{,}9\%$ tổng tài nguyên LUT của lõi). Tỉ trọng lớn của u\_stage bắt nguồn trực tiếp từ hai bộ Barrel Shifter 18-bit có hệ số dịch thay đổi từ 0 đến 13 bit.
 
-    \item \textbf{Đường găng (Critical Path) và Tần số cực đại ($F_{\max}$):} Đường trễ giới hạn xung nhịp nằm hoàn toàn trong vòng hồi tiếp của trạng thái ST\_RUN: bắt đầu từ thanh ghi dữ liệu $(x, y)$ và bộ đếm \texttt{l\_cnt}, đi qua mạng ghép kênh đa tầng của Barrel Shifter, nối tiếp qua bộ cộng/trừ 18-bit điều khiển bởi bit dấu $z_i$, và kết thúc tại ngõ vào D của thanh ghi trạng thái cho chu kỳ kế tiếp. Độ sâu logic lớn này giới hạn tần số hoạt động cực đại sau tổng hợp OOC ở mức $F_{\max} = 125,63\text{ MHz}$ (khớp với số liệu tổng hợp tại Bảng~\ref{tab:sec9-fsm-vs-pipe} ở Mục~\ref{sec:sec9-ppa-summary}).
+    \item \textbf{Đường găng (Critical Path) và Tần số cực đại ($F_{\max}$):} Đường trễ giới hạn xung nhịp nằm hoàn toàn trong vòng hồi tiếp của trạng thái ST\_RUN: bắt đầu từ thanh ghi dữ liệu $(x, y)$ và bộ đếm \texttt{l\_cnt}, đi qua mạng ghép kênh đa tầng của Barrel Shifter, nối tiếp qua bộ cộng/trừ 18-bit điều khiển bởi bit dấu $z_i$, và kết thúc tại ngõ vào D của thanh ghi trạng thái cho chu kỳ kế tiếp. Độ sâu logic lớn này giới hạn tần số hoạt động cực đại sau tổng hợp OOC ở mức $F_{\max} = 125{,}63\text{ MHz}$ (khớp với số liệu tổng hợp tại Bảng~\ref{tab:sec9-fsm-vs-pipe} ở Mục~\ref{sec:sec9-ppa-summary}).
 
-    \item \textbf{Thông lượng hiệu dụng (Throughput):} Kết hợp giữa tần số hoạt động $F_{\max} = 125,63\text{ MHz}$ và thông lượng chu kỳ $\text{CPR} = 20\text{ chu kỳ/mẫu}$, tốc độ xử lý cực đại của kiến trúc Baseline chỉ đạt: $$\text{Throughput}\_{\text{baseline}} = \frac{125,63\text{ MHz}}{20\text{ chu kỳ/mẫu}} \approx 6,28\text{ MSPS}$$
+    \item \textbf{Thông lượng hiệu dụng (Throughput):} Kết hợp giữa tần số hoạt động $F_{\max} = 125{,}63\text{ MHz}$ và thông lượng chu kỳ $\text{CPR} = 20\text{ chu kỳ/mẫu}$, tốc độ xử lý cực đại của kiến trúc Baseline chỉ đạt: $$\text{Throughput}_{\text{baseline}} = \frac{125{,}63\text{ MHz}}{20\text{ chu kỳ/mẫu}} \approx 6{,}28\text{ MSPS}$$
 \end{itemize}
 
 Những kết quả định lượng trên khẳng định cordic\_baseline đạt mục tiêu tối giản diện tích và bảo đảm độ chính xác Q2.14 trên toàn vòng tròn lượng giác, nhưng không đáp ứng tốt các bài toán xử lý tín hiệu luồng tốc độ cao. Việc loại bỏ Barrel Shifter động bằng dây dịch cố định kết hợp đường ống hóa ở Chương 5 là bước cải tiến trực tiếp nhằm nâng đồng thời cả $F_{\max}$ lẫn thông lượng mẫu.
