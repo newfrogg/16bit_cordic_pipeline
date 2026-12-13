@@ -127,9 +127,9 @@ Tại cấu hình triển khai chuẩn (ITERATIONS = 14, PIPE\_STEP = 1), các c
     \hline
     Tầng 0: Chốt \& căn chỉnh ngõ vào & 1 & Chốt phi\_in[15:0] (Q3.13), mở rộng dấu và dịch trái 3 bit sang định dạng góc nội bộ ZW = 20 bit (Q4.16). & phi\_s[19:0] (Q4.16) \\
     \hline
-    Tầng 1–2: Chuẩn hóa modulo $2\pi$ (cordic\_angle\_norm\_pipe / cordic\_norm\_sel) & 2 & Kiểm tra biên và cộng/trừ $2\pi$ qua hai bước đường ống để đưa góc về khoảng $[-\pi, +\pi]$. & t\_q[19:0] (Q4.16) \\
+    Tầng 1–2: Chuẩn hóa modulo $2\pi$ (cordic\_angle\_norm\_pipe / cordic\_norm\_sel) & 2 & Kiểm tra biên và cộng/trừ $2\pi$ qua hai bước đường ống để đưa góc về khoảng $[-\pi, +\pi)$. & t\_q[19:0] (Q4.16) \\
     \hline
-    Tầng 3: Tiền xoay góc phần tư (Pre-rotation \& Gain Init) & 1 & Ánh xạ góc từ $[-\pi, +\pi]$ về miền hội tụ $[-\pi/2, +\pi/2]$ bằng phép xoay $\pm\pi/2$ và nạp hằng số bù độ lợi GAIN ($K_{14}$). & $X_0, Y_0$ (18-bit Q2.16), $Z_0$ (20-bit Q4.16) \\
+    Tầng 3: Tiền xoay góc phần tư (Pre-rotation \& Gain Init) & 1 & Ánh xạ góc từ $[-\pi, +\pi)$ về miền hội tụ $[-\pi/2, +\pi/2]$ bằng phép xoay $\pm\pi/2$ và nạp hằng số bù độ lợi GAIN ($K_{14}$). & $X_0, Y_0$ (18-bit Q2.16), $Z_0$ (20-bit Q4.16) \\
     \hline
     Tầng 4–17: Chuỗi vi xoay CORDIC (cordic\_core\_pipe / cordic\_rot\_stage) & 14 (STAGES) & Thực hiện 14 bước vi xoay liên tiếp ($i = 0 \dots 13$) với dây dịch cố định và bảng hằng số góc từ cordic\_pkg. & $X_{i+1}, Y_{i+1}$ (Q2.16), $Z_{i+1}$ (Q4.16) \\
     \hline
